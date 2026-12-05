@@ -1,0 +1,609 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String   @id @default(cuid())
+  username            String   @unique
+  displayName         String
+  phone               String?  @unique
+  email               String?  @unique
+  passwordHash        String?
+  avatarUrl           String?
+  bio                 String?
+  language            String   @default("en")
+  role                String   @default("USER") // GUEST, USER, CREATOR, INFLUENCER, BUSINESS_OWNER, SERVICE_PROVIDER, MODERATOR, FINANCE_ADMIN, ADMIN
+  status              String   @default("ACTIVE") // ACTIVE, SUSPENDED, BANNED, DELETION_REQUESTED
+  isVerified          Boolean  @default(false)
+  locationCity        String?
+  privacySettings     String   @default("{\"allowMessages\":\"EVERYONE\",\"showSaved\":false}")
+  notificationPrefs   String   @default("{\"push\":true,\"email\":true,\"campaigns\":true}")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  categories          UserCategory[]
+  sessions            UserSession[]
+  creatorProfile      CreatorProfile?
+  videos              Video[]
+  likes               VideoLike[]
+  comments            Comment[]
+  savedVideos         SavedVideo[]
+  followers           Follow[] @relation("FollowingUser")
+  following           Follow[] @relation("FollowerUser")
+  ownedBusinesses     Business[]
+  businessMemberships BusinessMember[]
+  participations      CampaignParticipation[]
+  submissions         CampaignSubmission[]
+  challengeEntries    ChallengeParticipation[]
+  rewards             Reward[]
+  walletEntries       WalletLedgerEntry[]
+  payoutRequests      PayoutRequest[]
+  coinEntries         CoinLedger[]
+  adSessions          AdSession[]
+  referralCode        ReferralCode?
+  referredAttributions ReferralAttribution[] @relation("ReferredUser")
+  notifications       Notification[]
+  sentMessages        Message[]
+  auditLogs           AuditLog[] @relation("AuditActor")
+  moderationCases     ModerationCase[] @relation("Reporter")
+}
+
+model UserCategory {
+  id       String @id @default(cuid())
+  userId   String
+  category String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, category])
+}
+
+model UserSession {
+  id               String    @id @default(cuid())
+  userId           String
+  refreshTokenHash String
+  deviceInfo       String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model OtpCode {
+  id        String   @id @default(cuid())
+  target    String   // phone or email
+  code      String
+  expiresAt DateTime
+  verified  Boolean  @default(false)
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model CreatorProfile {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  verificationStatus String   @default("UNVERIFIED") // UNVERIFIED, PENDING, VERIFIED, REJECTED
+  kycStatus          String   @default("NOT_SUBMITTED") // NOT_SUBMITTED, PENDING, VERIFIED, REJECTED
+  followersCount     Int      @default(0)
+  followingCount     Int      @default(0)
+  totalWatchMinutes  Int      @default(0)
+  portfolioUrl       String?
+  updatedAt          DateTime @updatedAt
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Video {
+  id               String   @id @default(cuid())
+  creatorId        String
+  title            String
+  caption          String
+  category         String   @default("Entertainment")
+  mediaType        String   @default("REEL") // VIDEO, REEL, PHOTO, STORY
+  playbackUrl      String
+  thumbnailUrl     String?
+  durationSec      Int      @default(15)
+  hashtags         String   @default("")
+  soundTitle       String   @default("Original Sound - TicketFree")
+  locationName     String?
+  visibility       String   @default("PUBLIC") // PUBLIC, FOLLOWERS, PRIVATE
+  moderationStatus String   @default("APPROVED") // PENDING, APPROVED, REJECTED, REMOVED
+  isSponsored      Boolean  @default(false)
+  disclosureText   String?
+  campaignId       String?
+  challengeId      String?
+  rawViews         Int      @default(0)
+  verifiedViews    Int      @default(0)
+  likesCount       Int      @default(0)
+  commentsCount    Int      @default(0)
+  sharesCount      Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  creator          User     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  likes            VideoLike[]
+  comments         Comment[]
+  savedBy          SavedVideo[]
+  views            VideoView[]
+  submissions      CampaignSubmission[]
+  challengeEntries ChallengeParticipation[]
+}
+
+model VideoView {
+  id          String   @id @default(cuid())
+  videoId     String
+  viewerId    String?
+  deviceHash  String?
+  watchSec    Int      @default(0)
+  isVerified  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  video       Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+}
+
+model VideoLike {
+  id        String   @id @default(cuid())
+  videoId   String
+  userId    String
+  createdAt DateTime @default(now())
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([videoId, userId])
+}
+
+model SavedVideo {
+  id        String   @id @default(cuid())
+  videoId   String
+  userId    String
+  createdAt DateTime @default(now())
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([videoId, userId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  videoId   String
+  userId    String
+  text      String
+  isHidden  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Follow {
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+  follower    User     @relation("FollowerUser", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("FollowingUser", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+}
+
+model Business {
+  id                 String   @id @default(cuid())
+  ownerUserId        String
+  legalName          String
+  brandName          String
+  category           String
+  description        String
+  logoUrl            String?
+  phone              String
+  whatsappNumber     String
+  email              String?
+  address            String
+  city               String
+  latitude           Float?
+  longitude          Float?
+  deliveryMode       String   @default("BOTH") // DELIVERY, PICKUP, BOTH
+  deliveryRadiusKm   Int      @default(5)
+  verificationStatus String   @default("SUBMITTED") // SUBMITTED, UNDER_REVIEW, APPROVED, REJECTED, INFO_REQUIRED, SUSPENDED
+  verificationNotes  String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  owner              User     @relation(fields: [ownerUserId], references: [id])
+  members            BusinessMember[]
+  documents          BusinessDocument[]
+  listings           LocalListing[]
+  campaigns          Campaign[]
+  payments           Payment[]
+  managedAdRequests  ManagedAdRequest[]
+  aiStudioJobs       AIStudioJob[]
+}
+
+model BusinessMember {
+  id         String   @id @default(cuid())
+  businessId String
+  userId     String
+  role       String   @default("MANAGER") // OWNER, MANAGER, CAMPAIGN_MANAGER, FINANCE_VIEWER
+  status     String   @default("ACTIVE")
+  invitedAt  DateTime @default(now())
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, userId])
+}
+
+model BusinessDocument {
+  id         String   @id @default(cuid())
+  businessId String
+  docType    String   // GST, PAN, TRADE_LICENSE, ID_PROOF
+  fileUrl    String
+  status     String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  notes      String?
+  createdAt  DateTime @default(now())
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model LocalListing {
+  id           String   @id @default(cuid())
+  businessId   String
+  listingType  String   @default("PRODUCT") // PRODUCT, SERVICE
+  title        String
+  description  String
+  category     String
+  price        Float?
+  priceLabel   String   @default("Price on enquiry")
+  offerText    String?
+  availability String   @default("IN_STOCK") // IN_STOCK, OUT_OF_STOCK, AVAILABLE
+  imageUrl     String?
+  status       String   @default("ACTIVE") // ACTIVE, PAUSED, REMOVED
+  updatedAt    DateTime @updatedAt
+  createdAt    DateTime @default(now())
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model Campaign {
+  id                 String   @id @default(cuid())
+  businessId         String
+  title              String
+  description        String
+  category           String
+  objective          String   @default("AWARENESS")
+  brief              String
+  requiredMessage    String
+  referenceVideoUrl  String?
+  targetAudience     String?
+  eligibilityRules   String   @default("{\"minFollowers\":0}")
+  rewardAmount       Float
+  verifiedViewTarget Int
+  winnerSlots        Int      @default(1)
+  maxLiability       Float
+  totalBudget        Float
+  amountFunded       Float    @default(0)
+  amountSpent        Float    @default(0)
+  disclosureText     String   @default("Paid Promotion • TicketFree Campaign")
+  status             String   @default("DRAFT") // DRAFT, PAYMENT_PENDING, SUBMITTED, UNDER_REVIEW, CHANGES_REQUIRED, APPROVED, LIVE, PAUSED, COMPLETED, REJECTED
+  startDate          DateTime
+  endDate            DateTime
+  submissionDeadline DateTime
+  termsText          String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  business           Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  participations     CampaignParticipation[]
+  submissions        CampaignSubmission[]
+}
+
+model CampaignParticipation {
+  id           String   @id @default(cuid())
+  campaignId   String
+  creatorId    String
+  termsVersion String   @default("v1.0")
+  acceptedAt   DateTime @default(now())
+  campaign     Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  creator      User     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, creatorId])
+}
+
+model CampaignSubmission {
+  id            String   @id @default(cuid())
+  campaignId    String
+  creatorId     String
+  videoId       String
+  reviewStatus  String   @default("SUBMITTED") // SUBMITTED, IN_REVIEW, APPROVED, REVISION_REQUESTED, REJECTED, REWARD_PENDING, REWARD_APPROVED, REWARD_PAID
+  reviewerNotes String?
+  submittedAt   DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  campaign      Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  creator       User     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  video         Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+}
+
+model Challenge {
+  id                 String   @id @default(cuid())
+  title              String
+  description        String
+  referenceVideoUrl  String?
+  rewardAmount       Float
+  verifiedViewTarget Int
+  winnerSlots        Int      @default(5)
+  fundingSource      String   @default("TICKETFREE_POOL")
+  startDate          DateTime
+  endDate            DateTime
+  status             String   @default("ACTIVE") // DRAFT, ACTIVE, PAUSED, COMPLETED
+  createdAt          DateTime @default(now())
+
+  entries            ChallengeParticipation[]
+}
+
+model ChallengeParticipation {
+  id          String   @id @default(cuid())
+  challengeId String
+  creatorId   String
+  videoId     String?
+  rewardState String   @default("IN_PROGRESS") // NOT_ELIGIBLE, IN_PROGRESS, TARGET_REACHED, VERIFICATION_PENDING, APPROVED, PAID, ON_HOLD, REJECTED
+  createdAt   DateTime @default(now())
+  challenge   Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  creator     User      @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  video       Video?    @relation(fields: [videoId], references: [id])
+
+  @@unique([challengeId, creatorId])
+}
+
+model Reward {
+  id                String   @id @default(cuid())
+  userId            String
+  sourceType        String   // CAMPAIGN, CHALLENGE, CREATOR_VIEWS
+  sourceId          String
+  amount            Float
+  threshold         Int
+  state             String   @default("VERIFICATION_PENDING") // NOT_ELIGIBLE, IN_PROGRESS, TARGET_REACHED, VERIFICATION_PENDING, APPROVED, PAID, ON_HOLD, REJECTED
+  validationVersion String   @default("v1.0")
+  reason            String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model WalletLedgerEntry {
+  id             String   @id @default(cuid())
+  userId         String
+  entryType      String   // CREDIT, DEBIT, HOLD, RELEASE, REVERSAL
+  bucket         String   // PENDING, AVAILABLE, PAID, HELD, REVERSED
+  amount         Float
+  currency       String   @default("INR")
+  reason         String
+  referenceType  String?
+  referenceId    String?
+  idempotencyKey String   @unique
+  createdAt      DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id             String   @id @default(cuid())
+  businessId     String
+  purpose        String   // CAMPAIGN_FUNDING, MANAGED_AD, AI_CREDITS
+  referenceId    String?
+  gateway        String   @default("RAZORPAY_ADAPTER")
+  gatewayRef     String?
+  amount         Float
+  fees           Float    @default(0)
+  tax            Float    @default(0)
+  status         String   @default("PENDING") // PENDING, PAID, FAILED, REFUNDED
+  idempotencyKey String   @unique
+  createdAt      DateTime @default(now())
+  business       Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model PayoutRequest {
+  id           String   @id @default(cuid())
+  userId       String
+  sourceLedger String   @default("CASH") // CASH, COIN
+  amount       Float
+  coinAmount   Int?
+  destination  String
+  kycStatus    String   @default("PENDING")
+  status       String   @default("REQUESTED") // REQUESTED, UNDER_REVIEW, APPROVED, PROCESSING, PAID, FAILED, REJECTED
+  providerRef  String?
+  failureReason String?
+  reviewedBy   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model CoinConfig {
+  id                      String   @id @default(cuid())
+  conversionRateInr       Float    @default(100) // ₹100 per coin
+  redemptionThresholdCoins Int     @default(100) // 100 coins = ₹10,000
+  redemptionCashInr       Float    @default(10000)
+  coinsPerDailyAd         Int      @default(1)
+  coinsPerReferral        Int      @default(3)
+  dailyLimit              Int      @default(1)
+  termsVersion            String   @default("v2.1-proposed")
+  enabled                 Boolean  @default(true)
+  cashRedemptionEnabled   Boolean  @default(false) // Requires owner & legal approval
+  updatedAt               DateTime @updatedAt
+}
+
+model RewardReserve {
+  id              String   @id @default(cuid())
+  fundingSource   String   // DIRECT_SPONSOR, TICKETFREE_POOL
+  sponsorName     String
+  fundedAmountInr Float
+  reservedInr     Float    @default(0)
+  paidInr         Float    @default(0)
+  status          String   @default("ACTIVE")
+  createdAt       DateTime @default(now())
+}
+
+model AdSession {
+  id              String   @id @default(cuid())
+  userId          String
+  adCampaignTitle String   @default("TicketFree Direct Sponsored Preview")
+  status          String   @default("STARTED") // STARTED, COMPLETED, VERIFIED, FAILED
+  providerEventId String?  @unique
+  awardDateIst    String   // YYYY-MM-DD in Asia/Kolkata
+  createdAt       DateTime @default(now())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model CoinLedger {
+  id             String    @id @default(cuid())
+  userId         String
+  sourceType     String    // DAILY_SPONSORED_AD, REFERRAL, REDEMPTION, REVERSAL
+  sourceId       String?
+  coinDelta      Int
+  status         String    @default("APPROVED") // PENDING, APPROVED, HELD, REDEEMED, REVERSED
+  awardDateIst   String?
+  idempotencyKey String    @unique
+  termsVersion   String    @default("v2.1-proposed")
+  reversalReason String?
+  approvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sourceType, awardDateIst])
+}
+
+model ReferralCode {
+  id             String   @id @default(cuid())
+  referrerUserId String   @unique
+  code           String   @unique
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  referrer       User     @relation(fields: [referrerUserId], references: [id], onDelete: Cascade)
+  attributions   ReferralAttribution[]
+}
+
+model ReferralAttribution {
+  id                 String   @id @default(cuid())
+  referralCodeId     String
+  referredUserId     String   @unique
+  maskedName         String
+  qualificationState String   @default("PENDING") // PENDING, APPROVED, REJECTED, FRAUD_HOLD
+  rejectionReason    String?
+  coinsAwarded       Int      @default(0)
+  createdAt          DateTime @default(now())
+  referralCode       ReferralCode @relation(fields: [referralCodeId], references: [id], onDelete: Cascade)
+  referredUser       User         @relation("ReferredUser", fields: [referredUserId], references: [id], onDelete: Cascade)
+}
+
+model Conversation {
+  id        String    @id @default(cuid())
+  userAId   String
+  userBId   String
+  updatedAt DateTime  @updatedAt
+  messages  Message[]
+
+  @@unique([userAId, userBId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderId       String
+  body           String
+  isRead         Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String    // LIKE, COMMENT, FOLLOW, MESSAGE, CAMPAIGN, REWARD, WALLET, COIN, REFERRAL, SYSTEM
+  title     String
+  body      String
+  deepLink  String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ModerationCase {
+  id          String   @id @default(cuid())
+  reporterId  String?
+  targetType  String   // VIDEO, COMMENT, USER, BUSINESS, LISTING
+  targetId    String
+  reason      String
+  source      String   @default("USER_REPORT") // USER_REPORT, AI_FLAG, ADMIN
+  status      String   @default("OPEN") // OPEN, UNDER_REVIEW, ACTION_TAKEN, DISMISSED, APPEALED
+  reviewerId  String?
+  actionTaken String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  reporter    User?    @relation("Reporter", fields: [reporterId], references: [id])
+}
+
+model ManagedAdRequest {
+  id              String   @id @default(cuid())
+  businessId      String
+  adType          String   // NORMAL_VIDEO, POSTER, SOCIAL_CREATIVE, PRODUCT_AD, BRAND_PROMO, FILM_PROMO
+  brief           String
+  quotationInr    Float?
+  paymentState    String   @default("UNPAID")
+  productionState String   @default("REQUEST_RECEIVED") // REQUEST_RECEIVED, BRIEF_REVIEW, QUOTE_SHARED, PAID, IN_PRODUCTION, CLIENT_REVIEW, APPROVED, PUBLISHED
+  deliverableUrl  String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  business        Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model AIStudioJob {
+  id           String   @id @default(cuid())
+  businessId   String
+  jobType      String   // SCRIPT, POSTER, VIDEO_AD, VOICEOVER, DUBBING
+  prompt       String
+  aspectRatio  String   @default("9:16")
+  provider     String   @default("UNCONFIGURED")
+  creditsUsed  Int      @default(1)
+  status       String   @default("PENDING_PROVIDER") // PENDING_PROVIDER, COMPLETED, FAILED
+  outputUrl    String?
+  outputText   String?
+  createdAt    DateTime @default(now())
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model EcosystemListing {
+  id           String   @id @default(cuid())
+  moduleType   String   // INFLUENCER_BRIEF, AFFILIATE_OFFER, CASTING_CALL, JOB_LISTING, ACADEMY_COURSE, ENTERTAINMENT_TITLE
+  title        String
+  subtitle     String
+  description  String
+  releasePhase String   @default("PHASE_2") // PHASE_2, PHASE_3, PHASE_4, LATER
+  isComingSoon Boolean  @default(true)
+  metadata     String   @default("{}")
+  createdAt    DateTime @default(now())
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorId     String
+  action      String
+  entity      String
+  entityId    String
+  beforeState String?
+  afterState  String?
+  reason      String?
+  createdAt   DateTime @default(now())
+  actor       User     @relation("AuditActor", fields: [actorId], references: [id])
+}
+
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model FeatureFlag {
+  key         String   @id
+  enabled     Boolean  @default(false)
+  description String?
+  updatedAt   DateTime @updatedAt
+}

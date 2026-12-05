@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "TicketFree",
+    "slug": "ticketfree",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "ticketfree",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#080817"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "app.ticketfree.mobile",
+      "infoPlist": {
+        "NSCameraUsageDescription": "TicketFree uses the camera to record short videos and go live.",
+        "NSMicrophoneUsageDescription": "TicketFree uses the microphone to record audio for your videos.",
+        "NSLocationWhenInUseUsageDescription": "TicketFree uses your location only when you choose to discover nearby local shops."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#080817"
+      },
+      "package": "app.ticketfree.mobile"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ]
+  }
+}

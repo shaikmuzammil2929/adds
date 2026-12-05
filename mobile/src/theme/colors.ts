@@ -1,0 +1,16 @@
+export const COLORS = {
+  bg: '#080817',
+  bgSecondary: '#100D27',
+  card: '#1B1435',
+  cardBorder: 'rgba(118, 43, 250, 0.35)',
+  purple: '#762BFA',
+  violet: '#A020F0',
+  pink: '#F025A8',
+  blue: '#168CFF',
+  text: '#FFFFFF',
+  textSecondary: '#B8B3CE',
+  success: '#22C55E',
+  warning: '#F59E0B',
+  danger: '#EF4444',
+  gold: '#FACC15',
+};

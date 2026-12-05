@@ -1,0 +1,14 @@
+// Production PostgreSQL Schema for TicketFree
+// Copy over schema.prisma when deploying with PostgreSQL + Redis
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Identical relational models to schema.prisma, backed by PostgreSQL ACID transactions.
+// See backend/prisma/schema.prisma for the complete model definitions.
