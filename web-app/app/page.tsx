@@ -265,8 +265,8 @@ export default function RAddsApp() {
   );
 
   return (
-    <div className="w-full min-h-[100dvh] h-[100dvh] m-0 p-0 bg-[#080412] sm:bg-[#05020C] sm:flex sm:items-center sm:justify-center sm:p-4 overflow-hidden">
-      <div className="w-full h-[100dvh] sm:max-w-[430px] sm:h-[850px] bg-gradient-to-b from-[#180C33] via-[#0E0720] to-[#080412] rounded-none sm:rounded-[34px] border-0 sm:border sm:border-purple-500/25 sm:shadow-[0_0_60px_rgba(168,85,247,0.22)] flex flex-col overflow-hidden relative">
+    <div className="w-full min-h-[100dvh] h-[100dvh] m-0 p-0 bg-[#080412] lg:bg-[#05020C] lg:flex lg:items-center lg:justify-center lg:p-4 overflow-hidden">
+      <div className="w-full h-[100dvh] lg:max-w-[430px] lg:h-[850px] bg-gradient-to-b from-[#180C33] via-[#0E0720] to-[#080412] rounded-none lg:rounded-[34px] border-0 lg:border lg:border-purple-500/25 lg:shadow-[0_0_60px_rgba(168,85,247,0.22)] flex flex-col overflow-hidden relative">
         {/* Top Header (except Splash & Auth) */}
         {screen !== "splash" && screen !== "auth" && (
           <header className="px-4 pt-3 pb-2.5 flex items-center justify-between border-b border-white/10 bg-[#120926]/90 backdrop-blur-md shrink-0">
