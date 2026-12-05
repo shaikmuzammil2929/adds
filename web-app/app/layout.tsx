@@ -22,7 +22,13 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="dark">
-      <body className="m-0 p-0 bg-[#080412] text-white antialiased overflow-x-hidden selection:bg-pink-500 selection:text-white">
+      <head>
+        <meta
+          name="viewport"
+          content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
+        />
+      </head>
+      <body className="m-0 p-0 w-full min-h-[100dvh] bg-[#0B0618] text-white overflow-x-hidden antialiased selection:bg-pink-500 selection:text-white">
         {children}
       </body>
     </html>

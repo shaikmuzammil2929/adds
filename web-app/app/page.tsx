@@ -362,8 +362,8 @@ export default function RAddsApp() {
 
           {/* 2. LOGIN / REGISTER */}
           {screen === "auth" && (
-            <div className="h-full flex flex-col justify-center space-y-4 px-1">
-              <div className="text-center space-y-1">
+            <div className="min-h-full w-full flex flex-col justify-center space-y-5 px-2 py-4 max-w-md mx-auto">
+              <div className="text-center space-y-2">
                 <img
                   src="./logo.png"
                   alt="R ADDS"
@@ -372,14 +372,14 @@ export default function RAddsApp() {
                   style={{ width: 64, height: 64, objectFit: "cover" }}
                   className="w-16 h-16 mx-auto rounded-2xl object-cover border border-purple-400/30"
                 />
-                <h2 className="text-xl font-bold pt-1">Welcome to R ADDS</h2>
-                <p className="text-xs text-purple-300/80">Create, Share, Go Live & Grow</p>
+                <h2 className="text-2xl font-extrabold tracking-tight pt-1">Welcome to R ADDS</h2>
+                <p className="text-sm text-purple-300/80">Create, Share, Go Live &amp; Grow</p>
               </div>
 
               <div className="grid grid-cols-2 p-1 rounded-xl bg-white/10">
                 <button
                   onClick={() => setAuthMode("login")}
-                  className={`py-2 rounded-lg text-xs font-semibold ${
+                  className={`h-10 rounded-lg text-sm font-semibold ${
                     authMode === "login" ? GRADIENT_BTN : "text-purple-200"
                   }`}
                 >
@@ -387,7 +387,7 @@ export default function RAddsApp() {
                 </button>
                 <button
                   onClick={() => setAuthMode("register")}
-                  className={`py-2 rounded-lg text-xs font-semibold ${
+                  className={`h-10 rounded-lg text-sm font-semibold ${
                     authMode === "register" ? GRADIENT_BTN : "text-purple-200"
                   }`}
                 >
@@ -400,32 +400,32 @@ export default function RAddsApp() {
                   e.preventDefault();
                   setScreen("home");
                 }}
-                className="space-y-3"
+                className="space-y-4"
               >
                 <input
                   type="text"
                   required
                   placeholder="Email or Mobile Number"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-purple-400/25 text-sm outline-none focus:border-pink-400"
+                  className="w-full h-12 px-4 rounded-xl bg-white/5 border border-purple-400/25 text-base text-white placeholder:text-purple-300/50 outline-none focus:border-pink-400"
                 />
                 <input
                   type="password"
                   required
                   placeholder="Password"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-purple-400/25 text-sm outline-none focus:border-pink-400"
+                  className="w-full h-12 px-4 rounded-xl bg-white/5 border border-purple-400/25 text-base text-white placeholder:text-purple-300/50 outline-none focus:border-pink-400"
                 />
                 {authMode === "login" && (
                   <div className="text-right">
                     <button
                       type="button"
                       onClick={() => setScreen("home")}
-                      className="text-xs text-pink-400 hover:underline"
+                      className="text-xs font-medium text-pink-400 hover:underline"
                     >
                       Forgot Password?
                     </button>
                   </div>
                 )}
-                <button type="submit" className={`w-full py-3 rounded-xl text-sm ${GRADIENT_BTN}`}>
+                <button type="submit" className={`w-full h-12 rounded-xl text-base ${GRADIENT_BTN}`}>
                   {authMode === "login" ? "Login" : "Create Account"}
                 </button>
               </form>
@@ -434,9 +434,9 @@ export default function RAddsApp() {
 
               <button
                 onClick={() => setScreen("home")}
-                className="w-full py-2.5 rounded-xl bg-white text-slate-900 font-semibold text-xs flex items-center justify-center gap-2"
+                className="w-full h-12 rounded-xl bg-white text-slate-900 font-semibold text-sm flex items-center justify-center gap-2 shadow"
               >
-                <span className="font-black text-blue-600">G</span> Continue with Google
+                <span className="font-black text-blue-600 text-base">G</span> Continue with Google
               </button>
 
               <p className="text-center text-xs text-purple-300/75">
