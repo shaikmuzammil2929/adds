@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Search,
   Bell,
@@ -82,6 +82,15 @@ interface NotificationItem {
 
 export default function RAddsApp() {
   const [screen, setScreen] = useState<ScreenId>("splash");
+
+  // Auto-advance from Splash -> Login/Register after 2.2 seconds
+  useEffect(() => {
+    if (screen !== "splash") return;
+    const timer = setTimeout(() => {
+      setScreen("auth");
+    }, 2200);
+    return () => clearTimeout(timer);
+  }, [screen]);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [feedTab, setFeedTab] = useState<"foryou" | "following">("foryou");
   const [exploreQuery, setExploreQuery] = useState("");
@@ -256,8 +265,8 @@ export default function RAddsApp() {
   );
 
   return (
-    <div className="min-h-screen w-full bg-[#070311] text-white flex items-center justify-center p-0 sm:p-4 overflow-x-hidden">
-      <div className="relative w-full max-w-[410px] h-[100dvh] sm:h-[820px] bg-gradient-to-b from-[#160B2E] via-[#0D071D] to-[#080412] sm:rounded-[34px] border border-purple-500/25 shadow-2xl overflow-hidden flex flex-col">
+    <div className="min-h-[100dvh] w-full bg-[#06030E] text-white flex items-center justify-center p-0 sm:p-4 overflow-x-hidden">
+      <div className="relative w-full max-w-[420px] mx-auto h-[100dvh] sm:h-[844px] bg-gradient-to-b from-[#1A0D36] via-[#0E0720] to-[#080412] sm:rounded-[32px] border border-purple-500/25 shadow-[0_0_60px_rgba(168,85,247,0.2)] overflow-hidden flex flex-col">
         {/* Top Header (except Splash & Auth) */}
         {screen !== "splash" && screen !== "auth" && (
           <header className="px-4 pt-3 pb-2.5 flex items-center justify-between border-b border-white/10 bg-[#120926]/90 backdrop-blur-md shrink-0">
@@ -265,7 +274,14 @@ export default function RAddsApp() {
               onClick={() => setScreen("home")}
               className="flex items-center gap-2 text-left"
             >
-              <img src="./logo.png" alt="R ADDS" className="w-7 h-7 rounded-lg object-cover" />
+              <img
+                src="./logo.png"
+                alt="R ADDS"
+                width={28}
+                height={28}
+                style={{ width: 28, height: 28, objectFit: "cover" }}
+                className="w-7 h-7 rounded-lg object-cover shrink-0"
+              />
               <span className="font-extrabold tracking-wider text-sm">R ADDS</span>
             </button>
 
@@ -295,32 +311,50 @@ export default function RAddsApp() {
         <main className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 space-y-4">
           {/* 1. SPLASH SCREEN */}
           {screen === "splash" && (
-            <div className="h-full flex flex-col items-center justify-center text-center gap-5 px-4">
-              <div className="w-28 h-28 rounded-3xl overflow-hidden shadow-xl shadow-pink-500/30 border border-purple-400/40">
-                <img src="./logo.png" alt="R ADDS Logo" className="w-full h-full object-cover" />
+            <div className="h-full flex flex-col items-center justify-between text-center py-6 px-4">
+              <div className="w-full flex justify-end">
+                <button
+                  onClick={() => setScreen("home")}
+                  className="text-xs text-purple-300/80 hover:text-white px-3 py-1 rounded-full bg-white/5"
+                >
+                  Skip
+                </button>
               </div>
-              <div>
-                <h1 className="text-3xl font-black tracking-tight">R ADDS</h1>
-                <p className="text-purple-200/80 text-sm mt-1">Welcome to R ADDS</p>
-                <p className="text-pink-300 text-xs font-medium mt-2 tracking-wide">
-                  Create • Share • Go Live & Grow
-                </p>
+
+              <div className="flex flex-col items-center space-y-4">
+                <div className="w-36 h-36 sm:w-40 sm:h-40 rounded-[28px] overflow-hidden shadow-xl shadow-pink-500/30 border border-purple-400/40 mx-auto">
+                  <img
+                    src="./logo.png"
+                    alt="R ADDS Logo"
+                    width={160}
+                    height={160}
+                    style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                    className="w-36 h-36 sm:w-40 sm:h-40 object-contain mx-auto"
+                  />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-black tracking-tight">Welcome to R ADDS</h1>
+                  <p className="text-pink-300 text-xs font-medium mt-1.5 tracking-widest uppercase">
+                    Create • Share • Go Live &amp; Grow
+                  </p>
+                </div>
+                <div className="w-28 h-1 rounded-full bg-white/15 overflow-hidden">
+                  <div className="h-full w-2/3 bg-gradient-to-r from-[#F43F5E] to-[#A855F7] rounded-full" />
+                </div>
               </div>
-              <div className="w-28 h-1 rounded-full bg-white/15 overflow-hidden">
-                <div className="h-full w-2/3 bg-gradient-to-r from-[#F43F5E] to-[#A855F7] rounded-full" />
-              </div>
-              <div className="w-full space-y-2.5 pt-2">
+
+              <div className="w-full space-y-2.5">
                 <button
                   onClick={() => setScreen("auth")}
                   className={`w-full py-3 rounded-xl text-sm ${GRADIENT_BTN}`}
                 >
-                  Get Started (Login / Register)
+                  Login / Register
                 </button>
                 <button
                   onClick={() => setScreen("home")}
-                  className="w-full py-3 rounded-xl text-sm bg-white/10 hover:bg-white/15 border border-white/10"
+                  className="w-full py-2.5 rounded-xl text-xs bg-white/10 hover:bg-white/15 border border-white/10"
                 >
-                  Continue to Feed
+                  Explore Feed Now
                 </button>
               </div>
             </div>
@@ -333,6 +367,9 @@ export default function RAddsApp() {
                 <img
                   src="./logo.png"
                   alt="R ADDS"
+                  width={64}
+                  height={64}
+                  style={{ width: 64, height: 64, objectFit: "cover" }}
                   className="w-16 h-16 mx-auto rounded-2xl object-cover border border-purple-400/30"
                 />
                 <h2 className="text-xl font-bold pt-1">Welcome to R ADDS</h2>
