@@ -265,8 +265,8 @@ export default function RAddsApp() {
   );
 
   return (
-    <div className="min-h-[100dvh] w-full bg-[#06030E] text-white flex items-center justify-center p-0 sm:p-4 overflow-x-hidden">
-      <div className="relative w-full max-w-[420px] mx-auto h-[100dvh] sm:h-[844px] bg-gradient-to-b from-[#1A0D36] via-[#0E0720] to-[#080412] sm:rounded-[32px] border border-purple-500/25 shadow-[0_0_60px_rgba(168,85,247,0.2)] overflow-hidden flex flex-col">
+    <div className="w-full min-h-[100dvh] h-[100dvh] m-0 p-0 bg-[#080412] sm:bg-[#05020C] sm:flex sm:items-center sm:justify-center sm:p-4 overflow-hidden">
+      <div className="w-full h-[100dvh] sm:max-w-[430px] sm:h-[850px] bg-gradient-to-b from-[#180C33] via-[#0E0720] to-[#080412] rounded-none sm:rounded-[34px] border-0 sm:border sm:border-purple-500/25 sm:shadow-[0_0_60px_rgba(168,85,247,0.22)] flex flex-col overflow-hidden relative">
         {/* Top Header (except Splash & Auth) */}
         {screen !== "splash" && screen !== "auth" && (
           <header className="px-4 pt-3 pb-2.5 flex items-center justify-between border-b border-white/10 bg-[#120926]/90 backdrop-blur-md shrink-0">
@@ -1180,7 +1180,7 @@ export default function RAddsApp() {
 
         {/* Bottom Navigation Bar */}
         {showBottomNav && (
-          <nav className="px-3 py-2 bg-[#120926]/95 border-t border-white/10 flex items-center justify-around shrink-0">
+          <nav className="px-3 pt-2 safe-bottom bg-[#120926]/95 border-t border-white/10 flex items-center justify-around shrink-0">
             <button
               onClick={() => setScreen("home")}
               aria-label="Home"
