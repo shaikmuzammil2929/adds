@@ -126,7 +126,7 @@ export default function AdminPanelPage() {
       <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-tfBg via-[#140B34] to-tfBg">
         <form onSubmit={handleLogin} className="w-full max-w-md bg-tfCard border border-purple-500/30 rounded-2xl p-8 space-y-5 shadow-2xl">
           <div className="flex items-center gap-3">
-            <img src="/logo.png" alt="TicketFree" className="w-12 h-12 rounded-xl" />
+            <img src="./logo.png" alt="TicketFree" className="w-12 h-12 rounded-xl" />
             <div>
               <h1 className="text-xl font-extrabold">TICKETFREE ADMIN</h1>
               <p className="text-xs text-[#B8B3CE]">Platform Operations & Governance</p>
@@ -150,7 +150,7 @@ export default function AdminPanelPage() {
       {/* Collapsible-style Sidebar with all 17 Modules */}
       <aside className="w-64 bg-tfSecondary border-r border-purple-500/20 p-3 flex flex-col">
         <div className="flex items-center gap-2.5 p-2 mb-3 border-b border-purple-500/20">
-          <img src="/logo.png" alt="TicketFree" className="w-9 h-9 rounded-lg" />
+          <img src="./logo.png" alt="TicketFree" className="w-9 h-9 rounded-lg" />
           <div>
             <div className="font-extrabold text-sm">TICKETFREE</div>
             <div className="text-[11px] text-tfPink font-semibold">Admin Control</div>
