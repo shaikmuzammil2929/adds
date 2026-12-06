@@ -300,21 +300,6 @@ export function MessagesViews({ chats, setChats, setScreen }: MessagesViewsProps
           </button>
         ))}
       </div>
-
-      <div className={`${GLASS_CARD} rounded-2xl p-3.5 space-y-2.5`}>
-        <div className="text-xs font-bold text-purple-200">Quick Actions</div>
-        <div className="grid grid-cols-3 gap-2.5">
-          <button onClick={() => setScreen("createReel")} className="py-3 rounded-xl bg-white/5 hover:bg-white/10 flex flex-col items-center gap-1 text-[11px]">
-            <Camera className="w-4 h-4 text-purple-300" /> Camera
-          </button>
-          <button onClick={() => setScreen("live")} className="py-3 rounded-xl bg-white/5 hover:bg-white/10 flex flex-col items-center gap-1 text-[11px]">
-            <Video className="w-4 h-4 text-sky-300" /> Video Call
-          </button>
-          <button onClick={() => setScreen("home")} className="py-3 rounded-xl bg-white/5 hover:bg-white/10 flex flex-col items-center gap-1 text-[11px]">
-            <Heart className="w-4 h-4 text-pink-400" /> Send Hearts
-          </button>
-        </div>
-      </div>
     </div>
   );
 }

@@ -3,6 +3,7 @@ export type ScreenId =
   | "auth"
   | "home"
   | "explore"
+  | "reels"
   | "places"
   | "create"
   | "createReel"
@@ -34,6 +35,7 @@ export interface PostItem {
   shares: number;
   liked?: boolean;
   image: string;
+  videoUrl?: string;
   viewsLabel: string;
 }
 

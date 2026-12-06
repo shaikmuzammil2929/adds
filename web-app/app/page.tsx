@@ -24,7 +24,6 @@ import {
   Flame,
   Users,
   Music,
-  Gamepad2,
   LayoutGrid,
   SlidersHorizontal,
   Zap,
@@ -33,7 +32,7 @@ import {
   Star,
   UserPlus,
   Camera,
-  Heart,
+  Sparkles,
 } from "lucide-react";
 import {
   ChatThread,
@@ -46,6 +45,7 @@ import {
 import { CreateFlows } from "../components/CreateFlows";
 import { MessagesViews } from "../components/MessagesViews";
 import { ProfileViews } from "../components/ProfileViews";
+import { ReelsFeedView } from "../components/ReelsFeedView";
 
 export default function RAddsApp() {
   const [screen, setScreen] = useState<ScreenId>("splash");
@@ -54,6 +54,7 @@ export default function RAddsApp() {
 
   const [exploreQuery, setExploreQuery] = useState("");
   const [exploreCat, setExploreCat] = useState("Trending");
+  const [showMoreCats, setShowMoreCats] = useState(false);
   const [joinedChallenges, setJoinedChallenges] = useState<Record<string, boolean>>({});
   const [notifTab, setNotifTab] = useState<"all" | "unread">("all");
   const [cameraOn, setCameraOn] = useState(true);
@@ -445,7 +446,7 @@ export default function RAddsApp() {
     { views: "980K", cat: "Music", img: "https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=400" },
     { views: "2.1M", cat: "Trending", img: "https://images.unsplash.com/photo-1502680390469-be75c86b636f?w=400" },
     { views: "760K", cat: "Film & Reels", img: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400" },
-    { views: "1.6M", cat: "Gaming", img: "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=400" },
+    { views: "1.6M", cat: "Dance", img: "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=400" },
   ].filter((r) => exploreCat === "Trending" || r.cat === exploreCat);
 
   const visibleNotifs = notifTab === "unread" ? notifications.filter((n) => n.unread) : notifications;
@@ -458,18 +459,17 @@ export default function RAddsApp() {
           "radial-gradient(circle at 20% 10%, rgba(124,58,237,0.28), transparent 40%), radial-gradient(circle at 80% 80%, rgba(236,72,153,0.22), transparent 45%), #080416",
       }}
     >
-      {/* PERSISTENT GLASSY TOP BAR (matches image copy 16, 17, 18, 22, 23) */}
+      {/* PERSISTENT GLASSY TOP BAR (Logo only on left, per image copy 24 & 25) */}
       <header className="sticky top-0 z-30 h-14 px-4 flex items-center justify-between bg-[#0E0722]/85 backdrop-blur-xl border-b border-purple-500/25 shrink-0">
-        <button onClick={() => setScreen("home")} className="flex items-center gap-2">
+        <button onClick={() => setScreen("home")} aria-label="Home" className="flex items-center">
           <img
             src="./logo.png"
-            alt="R ADDS"
-            width={32}
-            height={32}
-            style={{ width: 32, height: 32, objectFit: "cover" }}
+            alt="Logo"
+            width={34}
+            height={34}
+            style={{ width: 34, height: 34, objectFit: "cover" }}
             className="rounded-lg border border-purple-400/40"
           />
-          <span className="font-black tracking-wide text-base">R ADDS</span>
         </button>
 
         <div className="flex items-center gap-3">
@@ -654,7 +654,11 @@ export default function RAddsApp() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 {posts.slice(0, 2).map((p) => (
-                  <div key={p.id} className={`${GLASS_CARD} rounded-2xl overflow-hidden`}>
+                  <button
+                    key={p.id}
+                    onClick={() => setScreen("reels")}
+                    className={`${GLASS_CARD} rounded-2xl overflow-hidden text-left`}
+                  >
                     <div className="relative h-44">
                       <img src={p.image} alt={p.caption} className="w-full h-full object-cover" />
                       <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/60 text-[10px] font-bold flex items-center gap-1">
@@ -665,7 +669,7 @@ export default function RAddsApp() {
                       <div className="text-xs font-bold truncate">{p.creator}</div>
                       <div className="text-[11px] text-purple-200/80 truncate">{p.caption}</div>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -690,7 +694,7 @@ export default function RAddsApp() {
               <SlidersHorizontal className="w-4 h-4 text-purple-300" />
             </div>
 
-            {/* Browse by Category */}
+            {/* Browse by Category (Gaming removed; Film & Reels opens Reels; More opens relevant categories) */}
             <div className="space-y-2.5">
               <h2 className="text-sm font-extrabold flex items-center gap-2">
                 <LayoutGrid className="w-4 h-4 text-pink-400" /> Browse by Category
@@ -701,14 +705,22 @@ export default function RAddsApp() {
                   { label: "Challenge", icon: Users },
                   { label: "Music", icon: Music },
                   { label: "Film & Reels", icon: Film },
-                  { label: "Gaming", icon: Gamepad2 },
+                  { label: "Dance", icon: Sparkles },
                   { label: "More", icon: LayoutGrid },
                 ].map(({ label, icon: Icon }) => {
                   const active = exploreCat === label;
                   return (
                     <button
                       key={label}
-                      onClick={() => setExploreCat(label)}
+                      onClick={() => {
+                        if (label === "Film & Reels") {
+                          setScreen("reels");
+                        } else if (label === "More") {
+                          setShowMoreCats((v) => !v);
+                        } else {
+                          setExploreCat(label);
+                        }
+                      }}
                       className={`py-3 px-2 rounded-2xl flex flex-col items-center gap-1.5 text-[11px] font-semibold border transition ${
                         active
                           ? "bg-gradient-to-b from-[#EC4899]/40 to-[#7C3AED]/50 border-pink-400 shadow-lg shadow-pink-500/20"
@@ -721,6 +733,25 @@ export default function RAddsApp() {
                   );
                 })}
               </div>
+
+              {showMoreCats && (
+                <div className={`${GLASS_CARD} rounded-2xl p-3 flex flex-wrap gap-2`}>
+                  {["Comedy", "Food", "Travel", "Fashion", "Technology", "Education", "Local Business"].map(
+                    (cat) => (
+                      <button
+                        key={cat}
+                        onClick={() => {
+                          setExploreCat("Trending");
+                          setShowMoreCats(false);
+                        }}
+                        className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-purple-600/40 text-xs font-medium"
+                      >
+                        {cat}
+                      </button>
+                    )
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Trending Places Horizontal Strip */}
@@ -761,7 +792,7 @@ export default function RAddsApp() {
                 <h2 className="text-sm font-extrabold flex items-center gap-1.5">
                   <Film className="w-4 h-4 text-pink-400" /> Explore Reels
                 </h2>
-                <button onClick={() => setScreen("home")} className="text-xs text-pink-400 font-bold">
+                <button onClick={() => setScreen("reels")} className="text-xs text-pink-400 font-bold">
                   See All →
                 </button>
               </div>
@@ -769,7 +800,7 @@ export default function RAddsApp() {
                 {exploreReels.map((r, i) => (
                   <button
                     key={i}
-                    onClick={() => setScreen("home")}
+                    onClick={() => setScreen("reels")}
                     className="relative aspect-[3/4] rounded-2xl overflow-hidden border border-purple-400/25 bg-[#140B33]"
                   >
                     <img src={r.img} alt={r.cat} className="w-full h-full object-cover" />
@@ -784,6 +815,13 @@ export default function RAddsApp() {
               </div>
             </div>
           </div>
+        )}
+
+        {/* ========================================================= */}
+        {/* DEDICATED VERTICAL SCROLLING REELS (image copy 26, 27, 29)*/}
+        {/* ========================================================= */}
+        {screen === "reels" && (
+          <ReelsFeedView posts={posts} setPosts={setPosts} setScreen={setScreen} />
         )}
 
         {/* ========================================================= */}
@@ -979,16 +1017,13 @@ export default function RAddsApp() {
         </button>
 
         <button
-          onClick={() => setScreen("messages")}
-          className={`relative flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl ${
-            screen === "messages" ? "text-white" : "text-purple-300/70"
+          onClick={() => setScreen("reels")}
+          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl ${
+            screen === "reels" ? "text-white" : "text-purple-300/70"
           }`}
         >
-          <MessageCircle className={`w-5 h-5 ${screen === "messages" ? "text-purple-400" : ""}`} />
-          {unreadMsgCount > 0 && (
-            <span className="absolute top-0.5 right-2.5 w-2 h-2 rounded-full bg-pink-500" />
-          )}
-          <span className="text-[10px] font-semibold">Messages</span>
+          <Film className={`w-5 h-5 ${screen === "reels" ? "text-purple-400" : ""}`} />
+          <span className="text-[10px] font-semibold">Reels</span>
         </button>
 
         <button
