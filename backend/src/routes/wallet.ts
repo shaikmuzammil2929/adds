@@ -7,7 +7,17 @@ const router = Router();
 
 export async function computeWalletBalances(userId: string) {
   const entries = await prisma.walletLedgerEntry.findMany({ where: { userId } });
-  const balances = { pending: 0, available: 0, paid: 0, held: 0, reversed: 0 };
+  const balances = {
+    pending: 0,
+    available: 0,
+    paid: 0,
+    held: 0,
+    reversed: 0,
+    monthlyVideoEarnings: 0,
+    challengePrizeEarnings: 0,
+    promoEarnings: 0,
+    otherRewards: 0,
+  };
 
   for (const e of entries) {
     const sign = e.entryType === 'CREDIT' || e.entryType === 'RELEASE' ? 1 : -1;
@@ -15,22 +25,31 @@ export async function computeWalletBalances(userId: string) {
     if (key in balances) {
       balances[key] += sign * e.amount;
     }
+    if (e.entryType === 'CREDIT') {
+      if (e.sourceCategory === 'MONTHLY_MONETIZATION') balances.monthlyVideoEarnings += e.amount;
+      else if (e.sourceCategory === 'CAMPAIGN_PRIZE') balances.challengePrizeEarnings += e.amount;
+      else if (e.sourceCategory === 'PROMO_EARNING') balances.promoEarnings += e.amount;
+      else if (e.sourceCategory === 'ADMIN_REWARD' || e.sourceCategory === 'COIN_REDEMPTION') balances.otherRewards += e.amount;
+    }
   }
   return balances;
 }
 
 router.get('/wallet', authenticate, async (req, res) => {
-  const [balances, profile, payouts] = await Promise.all([
+  const [balances, profile, payouts, coinEntries] = await Promise.all([
     computeWalletBalances(req.user!.id),
     prisma.creatorProfile.findUnique({ where: { userId: req.user!.id } }),
     prisma.payoutRequest.findMany({
       where: { userId: req.user!.id, sourceLedger: 'CASH' },
       orderBy: { createdAt: 'desc' },
     }),
+    prisma.coinLedger.findMany({ where: { userId: req.user!.id, status: 'APPROVED' } }),
   ]);
 
+  const coinBalance = coinEntries.reduce((s, c) => s + c.coinDelta, 0);
+
   res.json({
-    balances,
+    balances: { ...balances, coinBalance },
     kycStatus: profile?.kycStatus || 'NOT_SUBMITTED',
     payouts,
   });
@@ -46,7 +65,11 @@ router.get('/wallet/transactions', authenticate, async (req, res) => {
 });
 
 router.post('/payouts', authenticate, async (req, res) => {
-  const { amount, destination } = req.body as { amount?: number; destination?: string };
+  const { amount, destination, method = 'UPI' } = req.body as {
+    amount?: number;
+    destination?: string;
+    method?: string;
+  };
   if (!amount || amount <= 0 || !destination) {
     return res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Valid amount and payout destination required' });
   }
@@ -95,6 +118,7 @@ router.post('/payouts', authenticate, async (req, res) => {
       data: {
         userId: req.user!.id,
         sourceLedger: 'CASH',
+        method,
         amount,
         destination,
         kycStatus: profile?.kycStatus || 'NOT_SUBMITTED',

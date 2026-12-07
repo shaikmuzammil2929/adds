@@ -46,6 +46,7 @@ import { CreateFlows } from "../components/CreateFlows";
 import { MessagesViews } from "../components/MessagesViews";
 import { ProfileViews } from "../components/ProfileViews";
 import { ReelsFeedView } from "../components/ReelsFeedView";
+import { AdPromoBar, EcosystemViews } from "../components/EcosystemViews";
 
 export default function RAddsApp() {
   const [screen, setScreen] = useState<ScreenId>("splash");
@@ -565,6 +566,15 @@ export default function RAddsApp() {
               </div>
             </div>
 
+            {/* Universal Non-Intrusive Advertising Bar + Quick Access Pills */}
+            <AdPromoBar />
+            <div className="grid grid-cols-4 gap-2 text-[11px] font-bold">
+              <button onClick={() => setScreen("creatorHub")} className={`${GLASS_CARD} py-2.5 rounded-xl text-center hover:border-pink-400/50`}>Creator Hub</button>
+              <button onClick={() => setScreen("earnings")} className={`${GLASS_CARD} py-2.5 rounded-xl text-center hover:border-pink-400/50`}>My Earnings</button>
+              <button onClick={() => setScreen("coins")} className={`${GLASS_CARD} py-2.5 rounded-xl text-center text-amber-300 hover:border-amber-400/50`}>Daily Coins</button>
+              <button onClick={() => setScreen("shop")} className={`${GLASS_CARD} py-2.5 rounded-xl text-center text-sky-300 hover:border-sky-400/50`}>Shop</button>
+            </div>
+
             {/* Trending Challenges */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
@@ -981,6 +991,13 @@ export default function RAddsApp() {
           screen === "settings" ||
           screen === "quickActions") && (
           <ProfileViews screen={screen} setScreen={setScreen} posts={posts} />
+        )}
+
+        {(screen === "creatorHub" ||
+          screen === "earnings" ||
+          screen === "coins" ||
+          screen === "shop") && (
+          <EcosystemViews screen={screen} setScreen={setScreen} />
         )}
       </main>
 

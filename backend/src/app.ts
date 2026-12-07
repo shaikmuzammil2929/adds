@@ -20,6 +20,9 @@ import messageRoutes from './routes/messages';
 import notificationRoutes from './routes/notifications';
 import ecosystemRoutes from './routes/ecosystem';
 import adminRoutes from './routes/admin';
+import adsRoutes from './routes/ads';
+import monetizationRoutes from './routes/monetization';
+import shopRoutes from './routes/shop';
 
 export function createApp() {
   const app = express();
@@ -81,6 +84,9 @@ export function createApp() {
   app.use('/api/v1/notifications', notificationRoutes);
   app.use('/api/v1/ecosystem', ecosystemRoutes);
   app.use('/api/v1/admin', adminRoutes);
+  app.use('/api/v1/ads', adsRoutes);
+  app.use('/api/v1/monetization', monetizationRoutes);
+  app.use('/api/v1/shop', shopRoutes);
 
   return app;
 }

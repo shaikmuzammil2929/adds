@@ -250,4 +250,56 @@ router.post('/payout-requests', authenticate, async (req, res) => {
   return res.status(201).json(payout);
 });
 
+// Convert approved coins to Withdrawable Wallet using Admin-configured rate (e.g. 100 Coins = ₹5)
+router.post('/convert-to-wallet', authenticate, async (req, res) => {
+  const { coinsToConvert } = req.body as { coinsToConvert?: number };
+  const config = await prisma.coinConfig.findFirst();
+  if (!config) return res.status(404).json({ error: 'COIN_CONFIG_MISSING' });
+
+  const threshold = config.redemptionThresholdCoins;
+  const amountCoins = coinsToConvert || threshold;
+  if (amountCoins < threshold) {
+    return res.status(400).json({
+      error: 'BELOW_THRESHOLD',
+      message: `Minimum ${threshold} coins required to convert.`,
+    });
+  }
+
+  const balances = await getCoinBalances(req.user!.id);
+  if (balances.available < amountCoins) {
+    return res.status(400).json({ error: 'INSUFFICIENT_COINS' });
+  }
+
+  const inrValue = Math.round(((amountCoins / threshold) * config.redemptionCashInr) * 100) / 100;
+
+  const result = await prisma.$transaction(async (tx) => {
+    const coinEntry = await tx.coinLedger.create({
+      data: {
+        userId: req.user!.id,
+        sourceType: 'REDEMPTION',
+        coinDelta: -amountCoins,
+        status: 'REDEEMED',
+        idempotencyKey: `coin-to-wallet-${req.user!.id}-${crypto.randomUUID()}`,
+        termsVersion: config.termsVersion,
+      },
+    });
+    const walletEntry = await tx.walletLedgerEntry.create({
+      data: {
+        userId: req.user!.id,
+        entryType: 'CREDIT',
+        bucket: 'AVAILABLE',
+        sourceCategory: 'COIN_REDEMPTION',
+        amount: inrValue,
+        reason: `Converted ${amountCoins} Coins to Wallet (₹${inrValue})`,
+        referenceType: 'COIN_LEDGER',
+        referenceId: coinEntry.id,
+        idempotencyKey: `wallet-from-coin-${coinEntry.id}`,
+      },
+    });
+    return { coinEntry, walletEntry, inrValue };
+  });
+
+  res.status(201).json(result);
+});
+
 export default router;

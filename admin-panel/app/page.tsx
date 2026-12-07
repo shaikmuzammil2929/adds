@@ -369,6 +369,24 @@ export default function AdminPanelPage() {
                   >
                     Pause
                   </button>
+                  <button
+                    onClick={async () => {
+                      await adminFetch(`/admin/campaigns/${c.id}/publish-submissions`, { method: 'POST' });
+                      loadAll();
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-tfBlue/20 text-tfBlue text-xs font-bold"
+                  >
+                    Simultaneous Publish
+                  </button>
+                  <button
+                    onClick={async () => {
+                      await adminFetch(`/admin/campaigns/${c.id}/calculate-winners`, { method: 'POST' });
+                      loadAll();
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-tfPink/20 text-tfPink text-xs font-bold"
+                  >
+                    Calculate Winners
+                  </button>
                 </div>
               </div>
             ))}
@@ -454,12 +472,13 @@ export default function AdminPanelPage() {
                 {p.status === 'REQUESTED' && (
                   <button
                     onClick={async () => {
-                      await adminFetch(`/admin/finance/payouts/${p.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'PAID' }) });
+                      const proofUrl = window.prompt('Optional Payment Proof URL:') || undefined;
+                      await adminFetch(`/admin/finance/payouts/${p.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'PAID', proofUrl }) });
                       loadAll();
                     }}
                     className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold"
                   >
-                    Mark Paid
+                    Mark Paid + Proof
                   </button>
                 )}
               </div>

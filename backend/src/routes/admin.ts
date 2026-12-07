@@ -3,6 +3,11 @@ import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireRole, writeAuditLog } from '../middleware/auth';
 import { getProviderStatuses } from '../adapters/providers';
+import {
+  calculateCampaignWinners,
+  calculateMonthlyCreatorStatements,
+  runCampaignLifecycleJobs,
+} from '../services/scheduler';
 
 const router = Router();
 
@@ -399,14 +404,23 @@ router.get('/finance', requireRole('ADMIN', 'FINANCE_ADMIN'), async (_req, res) 
 });
 
 router.patch('/finance/payouts/:id', requireRole('ADMIN', 'FINANCE_ADMIN'), async (req, res) => {
-  const { status, failureReason } = req.body as { status: string; failureReason?: string };
+  const { status, failureReason, proofUrl } = req.body as {
+    status: string;
+    failureReason?: string;
+    proofUrl?: string;
+  };
   const payout = await prisma.payoutRequest.findUnique({ where: { id: String(req.params.id) } });
   if (!payout) return res.status(404).json({ error: 'NOT_FOUND' });
 
   const updated = await prisma.$transaction(async (tx) => {
     const resPayout = await tx.payoutRequest.update({
       where: { id: payout.id },
-      data: { status, failureReason: failureReason || null, reviewedBy: req.user!.id },
+      data: {
+        status,
+        failureReason: failureReason || null,
+        ...(proofUrl ? { proofUrl } : {}),
+        reviewedBy: req.user!.id,
+      },
     });
 
     if (status === 'PAID' && payout.sourceLedger === 'CASH') {
@@ -538,6 +552,134 @@ router.patch('/settings/flag', requireRole('ADMIN'), async (req, res) => {
     afterState: { enabled },
   });
   res.json(updated);
+});
+
+// ==========================================================
+// MODULE 1, 3, 4, 7 ADMIN CONTROLS (Ads, Simultaneous Publish, Winners, Monetization, Ad Wallet)
+// ==========================================================
+
+router.get('/ads', async (_req, res) => {
+  const items = await prisma.advertisement.findMany({
+    include: { business: { select: { brandName: true } } },
+    orderBy: { createdAt: 'desc' },
+  });
+  res.json({ items });
+});
+
+router.post('/ads', requireRole('ADMIN'), async (req, res) => {
+  const { title, description, mediaType, mediaUrl, thumbnailUrl, destinationUrl, placement, budgetInr, startDate, endDate } = req.body;
+  if (!title || !mediaUrl || !destinationUrl) return res.status(400).json({ error: 'VALIDATION_ERROR' });
+
+  const ad = await prisma.advertisement.create({
+    data: {
+      title,
+      description: description || title,
+      mediaType: mediaType || 'IMAGE',
+      mediaUrl,
+      thumbnailUrl: thumbnailUrl || null,
+      destinationUrl,
+      placement: placement || 'CREATOR_HUB_BAR',
+      budgetInr: Number(budgetInr || 5000),
+      status: 'ACTIVE',
+      startDate: startDate ? new Date(startDate) : new Date(),
+      endDate: endDate ? new Date(endDate) : new Date(Date.now() + 30 * 86400000),
+    },
+  });
+  await writeAuditLog({ actorId: req.user!.id, action: 'AD_CREATED', entity: 'Advertisement', entityId: ad.id, afterState: ad });
+  res.status(201).json(ad);
+});
+
+router.patch('/ads/:id', requireRole('ADMIN'), async (req, res) => {
+  const { status, budgetInr, placement } = req.body;
+  const updated = await prisma.advertisement.update({
+    where: { id: String(req.params.id) },
+    data: {
+      ...(status ? { status } : {}),
+      ...(budgetInr !== undefined ? { budgetInr: Number(budgetInr) } : {}),
+      ...(placement ? { placement } : {}),
+    },
+  });
+  res.json(updated);
+});
+
+router.post('/campaigns/:id/publish-submissions', requireRole('ADMIN'), async (req, res) => {
+  const id = String(req.params.id);
+  await prisma.campaign.update({
+    where: { id },
+    data: { publishingStartDate: new Date(Date.now() - 1000), status: 'AWAITING_PUBLICATION' },
+  });
+  const result = await runCampaignLifecycleJobs();
+  await writeAuditLog({ actorId: req.user!.id, action: 'CAMPAIGN_SIMULTANEOUS_PUBLISH', entity: 'Campaign', entityId: id });
+  res.json(result);
+});
+
+router.post('/campaigns/:id/calculate-winners', requireRole('ADMIN'), async (req, res) => {
+  const id = String(req.params.id);
+  const winners = await calculateCampaignWinners(id);
+  await writeAuditLog({ actorId: req.user!.id, action: 'CAMPAIGN_WINNERS_CALCULATED', entity: 'Campaign', entityId: id, afterState: winners });
+  res.json({ winners });
+});
+
+router.get('/monetization', async (_req, res) => {
+  const [minF, minW, rpm, statements] = await Promise.all([
+    prisma.appSetting.findUnique({ where: { key: 'monetization_min_followers' } }),
+    prisma.appSetting.findUnique({ where: { key: 'monetization_min_watch_hours' } }),
+    prisma.appSetting.findUnique({ where: { key: 'monetization_rpm_inr' } }),
+    prisma.monthlyCreatorStatement.findMany({
+      include: { user: { select: { username: true, displayName: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    }),
+  ]);
+  res.json({
+    config: {
+      minFollowers: Number(minF?.value || 1000),
+      minWatchHours: Number(minW?.value || 1000),
+      rpmInr: Number(rpm?.value || 25),
+    },
+    statements,
+  });
+});
+
+router.patch('/monetization/config', requireRole('ADMIN', 'FINANCE_ADMIN'), async (req, res) => {
+  const { minFollowers, minWatchHours, rpmInr } = req.body;
+  if (minFollowers !== undefined) {
+    await prisma.appSetting.upsert({
+      where: { key: 'monetization_min_followers' },
+      update: { value: String(minFollowers) },
+      create: { key: 'monetization_min_followers', value: String(minFollowers) },
+    });
+  }
+  if (minWatchHours !== undefined) {
+    await prisma.appSetting.upsert({
+      where: { key: 'monetization_min_watch_hours' },
+      update: { value: String(minWatchHours) },
+      create: { key: 'monetization_min_watch_hours', value: String(minWatchHours) },
+    });
+  }
+  if (rpmInr !== undefined) {
+    await prisma.appSetting.upsert({
+      where: { key: 'monetization_rpm_inr' },
+      update: { value: String(rpmInr) },
+      create: { key: 'monetization_rpm_inr', value: String(rpmInr) },
+    });
+  }
+  res.json({ updated: true });
+});
+
+router.post('/monetization/calculate-month', requireRole('ADMIN', 'FINANCE_ADMIN'), async (req, res) => {
+  const result = await calculateMonthlyCreatorStatements(req.body?.monthKey);
+  await writeAuditLog({ actorId: req.user!.id, action: 'MONTHLY_MONETIZATION_CALCULATED', entity: 'MonthlyCreatorStatement', entityId: result.monthKey });
+  res.json(result);
+});
+
+router.get('/ad-wallet', requireRole('ADMIN', 'FINANCE_ADMIN'), async (_req, res) => {
+  const entries = await prisma.adWalletEntry.findMany({
+    include: { business: { select: { brandName: true } } },
+    orderBy: { createdAt: 'desc' },
+    take: 100,
+  });
+  res.json({ items: entries });
 });
 
 export default router;

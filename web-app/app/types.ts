@@ -16,7 +16,11 @@ export type ScreenId =
   | "editProfile"
   | "myProfileHub"
   | "settings"
-  | "quickActions";
+  | "quickActions"
+  | "creatorHub"
+  | "earnings"
+  | "coins"
+  | "shop";
 
 export const GLASS_CARD =
   "bg-[#160C35]/75 backdrop-blur-xl border border-purple-400/25 shadow-[0_8px_32px_rgba(124,58,237,0.18)]";

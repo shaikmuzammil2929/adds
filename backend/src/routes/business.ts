@@ -210,7 +210,10 @@ router.post('/listings', authenticate, async (req, res) => {
   const ctx = await getUserBusiness(req.user!.id);
   if (!ctx) return res.status(404).json({ error: 'NO_BUSINESS_WORKSPACE' });
 
-  const { listingType, title, description, category, price, priceLabel, offerText, availability, imageUrl } = req.body;
+  const {
+    listingType, title, description, category, price, priceLabel,
+    offerText, availability, imageUrl, videoUrl, externalUrl, specs, deliveryInfo, stockCount,
+  } = req.body;
   if (!title || !description) return res.status(400).json({ error: 'VALIDATION_ERROR' });
 
   const listing = await prisma.localListing.create({
@@ -225,9 +228,128 @@ router.post('/listings', authenticate, async (req, res) => {
       offerText: offerText || null,
       availability: availability || 'IN_STOCK',
       imageUrl: imageUrl || null,
+      videoUrl: videoUrl || null,
+      externalUrl: externalUrl || null,
+      specs: specs || null,
+      deliveryInfo: deliveryInfo || null,
+      stockCount: stockCount !== undefined ? Number(stockCount) : 10,
     },
   });
   return res.status(201).json(listing);
+});
+
+// Business Advertising Wallet (strictly separated from creator withdrawable wallet)
+router.get('/ad-wallet', authenticate, async (req, res) => {
+  const ctx = await getUserBusiness(req.user!.id);
+  if (!ctx) return res.status(404).json({ error: 'NO_BUSINESS_WORKSPACE' });
+
+  const entries = await prisma.adWalletEntry.findMany({
+    where: { businessId: ctx.business.id },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  let availableInr = 0;
+  let totalDepositedInr = 0;
+  let totalSpentInr = 0;
+  for (const e of entries) {
+    if (e.status !== 'COMPLETED') continue;
+    if (e.entryType === 'DEPOSIT' || e.entryType === 'REFUND') {
+      availableInr += e.amountInr;
+      if (e.entryType === 'DEPOSIT') totalDepositedInr += e.amountInr;
+    } else if (e.entryType === 'SPEND' || e.entryType === 'WITHDRAWAL') {
+      availableInr -= e.amountInr;
+      if (e.entryType === 'SPEND') totalSpentInr += e.amountInr;
+    }
+  }
+
+  const ads = await prisma.advertisement.findMany({
+    where: { businessId: ctx.business.id },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  return res.json({
+    availableInr,
+    totalDepositedInr,
+    totalSpentInr,
+    entries,
+    ads,
+  });
+});
+
+router.post('/ad-wallet/deposit', authenticate, async (req, res) => {
+  const ctx = await getUserBusiness(req.user!.id);
+  if (!ctx) return res.status(404).json({ error: 'NO_BUSINESS_WORKSPACE' });
+
+  const { amountInr, gatewayRef } = req.body as { amountInr?: number; gatewayRef?: string };
+  if (!amountInr || amountInr <= 0) return res.status(400).json({ error: 'INVALID_AMOUNT' });
+
+  const entry = await prisma.adWalletEntry.create({
+    data: {
+      businessId: ctx.business.id,
+      entryType: 'DEPOSIT',
+      amountInr: Number(amountInr),
+      status: 'COMPLETED',
+      gatewayRef: gatewayRef || `gw-${Date.now()}`,
+      description: `Advertising wallet deposit ₹${amountInr}`,
+      idempotencyKey: `ad-dep-${ctx.business.id}-${Date.now()}-${Math.random()}`,
+    },
+  });
+  return res.status(201).json(entry);
+});
+
+router.post('/promote-listing', authenticate, async (req, res) => {
+  const ctx = await getUserBusiness(req.user!.id);
+  if (!ctx) return res.status(404).json({ error: 'NO_BUSINESS_WORKSPACE' });
+
+  const {
+    campaignName, listingId, mediaType = 'IMAGE', mediaUrl, destinationUrl,
+    placement = 'CREATOR_HUB_BAR', totalBudget = 500, durationDays = 7, description,
+  } = req.body;
+
+  if (!campaignName || !mediaUrl) return res.status(400).json({ error: 'VALIDATION_ERROR' });
+
+  const entries = await prisma.adWalletEntry.findMany({ where: { businessId: ctx.business.id, status: 'COMPLETED' } });
+  const available = entries.reduce((s, e) => s + (e.entryType === 'DEPOSIT' || e.entryType === 'REFUND' ? e.amountInr : -e.amountInr), 0);
+  if (available < Number(totalBudget)) {
+    return res.status(400).json({
+      error: 'INSUFFICIENT_AD_WALLET',
+      message: `Ad Wallet balance (₹${available}) is less than budget (₹${totalBudget}). Deposit funds first.`,
+    });
+  }
+
+  const start = new Date();
+  const end = new Date(Date.now() + Number(durationDays) * 86400000);
+
+  const result = await prisma.$transaction(async (tx) => {
+    const ad = await tx.advertisement.create({
+      data: {
+        businessId: ctx.business.id,
+        title: campaignName,
+        description: description || `Promoted by ${ctx.business.brandName}`,
+        mediaType,
+        mediaUrl,
+        destinationUrl: destinationUrl || `/shop/${ctx.business.id}`,
+        placement,
+        budgetInr: Number(totalBudget),
+        status: 'ACTIVE',
+        startDate: start,
+        endDate: end,
+      },
+    });
+    await tx.adWalletEntry.create({
+      data: {
+        businessId: ctx.business.id,
+        entryType: 'SPEND',
+        amountInr: Number(totalBudget),
+        status: 'COMPLETED',
+        description: `Promoted "${campaignName}" (${placement})`,
+        idempotencyKey: `ad-spend-${ad.id}`,
+      },
+    });
+    return ad;
+  });
+
+  return res.status(201).json(result);
 });
 
 router.get('/team', authenticate, async (req, res) => {

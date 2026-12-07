@@ -110,13 +110,13 @@ export function ProfileViews({ screen, setScreen, posts }: ProfileViewsProps) {
   // =========================================================
   if (screen === "myProfileHub") {
     const items = [
-      { title: "Creator Hub", sub: "Manage content, campaigns & earnings", icon: Crown, highlight: true, target: "explore" as ScreenId },
-      { title: "My Earnings", sub: "Wallet, rewards & payout", icon: Wallet, target: "explore" as ScreenId },
-      { title: "Campaigns", sub: "My active & completed campaigns", icon: Megaphone, target: "home" as ScreenId },
-      { title: "Analytics", sub: "Views, reach, engagement & growth", icon: BarChart3, target: "explore" as ScreenId },
+      { title: "Creator Hub", sub: "Manage content, campaigns & earnings", icon: Crown, highlight: true, target: "creatorHub" as ScreenId },
+      { title: "My Earnings", sub: "Wallet, rewards & payout", icon: Wallet, target: "earnings" as ScreenId },
+      { title: "Daily Reward Coins", sub: "Watch rewarded ads & convert coins", icon: Gift, target: "coins" as ScreenId },
+      { title: "Shop & Services", sub: "Browse, sell & promote products", icon: Megaphone, target: "shop" as ScreenId },
+      { title: "Analytics", sub: "Views, reach, engagement & growth", icon: BarChart3, target: "earnings" as ScreenId },
       { title: "Saved", sub: "Saved reels, posts & campaigns", icon: Bookmark, target: "profile" as ScreenId },
       { title: "Drafts", sub: "Saved drafts ready to publish", icon: FileText, badge: "3", target: "create" as ScreenId },
-      { title: "Your Orders / Redemptions", sub: "Coins, rewards & offers", icon: Gift, target: "home" as ScreenId },
       { title: "Refer & Earn", sub: "Invite friends and get rewards", icon: Users, target: "messages" as ScreenId },
       { title: "Help & Support", sub: "Get help, raise a request", icon: HelpCircle, target: "messages" as ScreenId },
     ];
@@ -326,25 +326,25 @@ export function ProfileViews({ screen, setScreen, posts }: ProfileViewsProps) {
 
       {/* Creator Hub & My Earnings Glassy Buttons */}
       <div className="grid grid-cols-2 gap-3">
-        <button onClick={() => setScreen("myProfileHub")} className={`${GLASS_CARD} py-2.5 rounded-2xl text-xs font-bold flex items-center justify-center gap-2`}>
+        <button onClick={() => setScreen("creatorHub")} className={`${GLASS_CARD} py-2.5 rounded-2xl text-xs font-bold flex items-center justify-center gap-2`}>
           <BarChart3 className="w-4 h-4 text-pink-400" /> Creator Hub
         </button>
-        <button onClick={() => setScreen("myProfileHub")} className={`${GLASS_CARD} py-2.5 rounded-2xl text-xs font-bold flex items-center justify-center gap-2`}>
+        <button onClick={() => setScreen("earnings")} className={`${GLASS_CARD} py-2.5 rounded-2xl text-xs font-bold flex items-center justify-center gap-2`}>
           <Wallet className="w-4 h-4 text-amber-400" /> My Earnings
         </button>
       </div>
 
-      {/* Reels | Photos | Stories | Tagged */}
+      {/* Reels | Photos | Stories | Shop */}
       <div className="grid grid-cols-4 border-b border-white/10 text-xs">
         {[
           { k: "Reels", icon: Film },
           { k: "Photos", icon: ImageIcon },
           { k: "Stories", icon: Sparkles },
-          { k: "Tagged", icon: UserCheck },
+          { k: "Shop", icon: UserCheck },
         ].map(({ k, icon: Icon }) => (
           <button
             key={k}
-            onClick={() => setTab(k as any)}
+            onClick={() => (k === "Shop" ? setScreen("shop") : setTab(k as any))}
             className={`pb-2.5 flex flex-col items-center gap-1 border-b-2 ${
               tab === k ? "border-pink-500 text-white font-bold" : "border-transparent text-purple-300/70"
             }`}

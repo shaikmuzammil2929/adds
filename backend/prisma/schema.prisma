@@ -51,6 +51,9 @@ model User {
   sentMessages        Message[]
   auditLogs           AuditLog[] @relation("AuditActor")
   moderationCases     ModerationCase[] @relation("Reporter")
+  monthlyStatements   MonthlyCreatorStatement[]
+  cartItems           CartItem[]
+  shopOrders          ShopOrder[]
 }
 
 model UserCategory {
@@ -88,6 +91,7 @@ model CreatorProfile {
   userId             String   @unique
   verificationStatus String   @default("UNVERIFIED") // UNVERIFIED, PENDING, VERIFIED, REJECTED
   kycStatus          String   @default("NOT_SUBMITTED") // NOT_SUBMITTED, PENDING, VERIFIED, REJECTED
+  monetizationStatus String   @default("NOT_ELIGIBLE") // NOT_ELIGIBLE, ELIGIBLE, APPROVED, SUSPENDED
   followersCount     Int      @default(0)
   followingCount     Int      @default(0)
   totalWatchMinutes  Int      @default(0)
@@ -217,6 +221,9 @@ model Business {
   payments           Payment[]
   managedAdRequests  ManagedAdRequest[]
   aiStudioJobs       AIStudioJob[]
+  advertisements     Advertisement[]
+  adWalletEntries    AdWalletEntry[]
+  shopOrders         ShopOrder[]
 }
 
 model BusinessMember {
@@ -255,43 +262,57 @@ model LocalListing {
   offerText    String?
   availability String   @default("IN_STOCK") // IN_STOCK, OUT_OF_STOCK, AVAILABLE
   imageUrl     String?
+  videoUrl     String?
+  specs        String?
+  deliveryInfo String?
+  externalUrl  String?
+  stockCount   Int      @default(10)
   status       String   @default("ACTIVE") // ACTIVE, PAUSED, REMOVED
   updatedAt    DateTime @updatedAt
   createdAt    DateTime @default(now())
   business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  cartItems    CartItem[]
 }
 
 model Campaign {
-  id                 String   @id @default(cuid())
-  businessId         String
-  title              String
-  description        String
-  category           String
-  objective          String   @default("AWARENESS")
-  brief              String
-  requiredMessage    String
-  referenceVideoUrl  String?
-  targetAudience     String?
-  eligibilityRules   String   @default("{\"minFollowers\":0}")
-  rewardAmount       Float
-  verifiedViewTarget Int
-  winnerSlots        Int      @default(1)
-  maxLiability       Float
-  totalBudget        Float
-  amountFunded       Float    @default(0)
-  amountSpent        Float    @default(0)
-  disclosureText     String   @default("Paid Promotion • TicketFree Campaign")
-  status             String   @default("DRAFT") // DRAFT, PAYMENT_PENDING, SUBMITTED, UNDER_REVIEW, CHANGES_REQUIRED, APPROVED, LIVE, PAUSED, COMPLETED, REJECTED
-  startDate          DateTime
-  endDate            DateTime
-  submissionDeadline DateTime
-  termsText          String
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  id                  String   @id @default(cuid())
+  businessId          String
+  title               String
+  companyName         String?
+  description         String
+  category            String
+  objective           String   @default("AWARENESS")
+  brief               String
+  instructions        String?
+  requiredMessage     String
+  referenceVideoUrl   String?
+  referenceImageUrl   String?
+  requiredDurationSec Int      @default(30)
+  targetAudience      String?
+  eligibilityRules    String   @default("{\"minFollowers\":0}")
+  winnerCriteria      String   @default("GENUINE_VIEWS")
+  winnerMode          String   @default("SINGLE") // SINGLE, MULTIPLE
+  rewardAmount        Float
+  verifiedViewTarget  Int
+  winnerSlots         Int      @default(1)
+  maxLiability        Float
+  totalBudget         Float
+  amountFunded        Float    @default(0)
+  amountSpent         Float    @default(0)
+  disclosureText      String   @default("Paid Promotion • Campaign")
+  status              String   @default("DRAFT") // DRAFT, SCHEDULED, ACCEPTING_SUBMISSIONS, SUBMISSION_CLOSED, AWAITING_PUBLICATION, PUBLISHED, LIVE, PROMOTION_ACTIVE, UNDER_WINNER_REVIEW, COMPLETED, CANCELLED
+  submissionStartDate DateTime @default(now())
+  submissionDeadline  DateTime
+  publishingStartDate DateTime @default(now())
+  startDate           DateTime
+  endDate             DateTime
+  termsText           String
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
-  business           Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  participations     CampaignParticipation[]
-  submissions        CampaignSubmission[]
+  business            Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  participations      CampaignParticipation[]
+  submissions         CampaignSubmission[]
 }
 
 model CampaignParticipation {
@@ -307,18 +328,24 @@ model CampaignParticipation {
 }
 
 model CampaignSubmission {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   campaignId    String
   creatorId     String
   videoId       String
-  reviewStatus  String   @default("SUBMITTED") // SUBMITTED, IN_REVIEW, APPROVED, REVISION_REQUESTED, REJECTED, REWARD_PENDING, REWARD_APPROVED, REWARD_PAID
+  caption       String?
+  reviewStatus  String    @default("SUBMITTED") // SUBMITTED, IN_REVIEW, APPROVED, REVISION_REQUESTED, REJECTED, PUBLISHED, REWARD_PENDING, REWARD_APPROVED, REWARD_PAID
+  isPublic      Boolean   @default(false)
+  publishedAt   DateTime?
+  campaignViews Int       @default(0)
+  rank          Int?
+  isWinner      Boolean   @default(false)
   reviewerNotes String?
-  submittedAt   DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  submittedAt   DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-  campaign      Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  creator       User     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
-  video         Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  campaign      Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  creator       User      @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  video         Video     @relation(fields: [videoId], references: [id], onDelete: Cascade)
 }
 
 model Challenge {
@@ -372,6 +399,7 @@ model WalletLedgerEntry {
   userId         String
   entryType      String   // CREDIT, DEBIT, HOLD, RELEASE, REVERSAL
   bucket         String   // PENDING, AVAILABLE, PAID, HELD, REVERSED
+  sourceCategory String   @default("ADMIN_REWARD") // COIN_REDEMPTION, MONTHLY_MONETIZATION, CAMPAIGN_PRIZE, PROMO_EARNING, ADMIN_REWARD, SHOP_PURCHASE, WITHDRAWAL
   amount         Float
   currency       String   @default("INR")
   reason         String
@@ -399,20 +427,22 @@ model Payment {
 }
 
 model PayoutRequest {
-  id           String   @id @default(cuid())
-  userId       String
-  sourceLedger String   @default("CASH") // CASH, COIN
-  amount       Float
-  coinAmount   Int?
-  destination  String
-  kycStatus    String   @default("PENDING")
-  status       String   @default("REQUESTED") // REQUESTED, UNDER_REVIEW, APPROVED, PROCESSING, PAID, FAILED, REJECTED
-  providerRef  String?
+  id            String   @id @default(cuid())
+  userId        String
+  sourceLedger  String   @default("CASH") // CASH, COIN
+  method        String   @default("UPI") // UPI, BANK_TRANSFER
+  amount        Float
+  coinAmount    Int?
+  destination   String
+  kycStatus     String   @default("PENDING")
+  status        String   @default("REQUESTED") // REQUESTED, UNDER_REVIEW, APPROVED, PROCESSING, PAID, FAILED, REJECTED
+  proofUrl      String?
+  providerRef   String?
   failureReason String?
-  reviewedBy   String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model CoinConfig {
@@ -606,4 +636,107 @@ model FeatureFlag {
   enabled     Boolean  @default(false)
   description String?
   updatedAt   DateTime @updatedAt
+}
+
+// ==========================================
+// MODULE 1: UNIVERSAL ADVERTISING SYSTEM
+// ==========================================
+model Advertisement {
+  id             String   @id @default(cuid())
+  businessId     String?
+  title          String
+  description    String
+  mediaType      String   @default("IMAGE") // IMAGE, VIDEO
+  mediaUrl       String
+  thumbnailUrl   String?
+  destinationUrl String
+  placement      String   @default("CREATOR_HUB_BAR") // CREATOR_HUB_BAR, FEED, REELS, PROFILE, SHOP
+  budgetInr      Float    @default(1000)
+  spentInr       Float    @default(0)
+  impressions    Int      @default(0)
+  genuineViews   Int      @default(0)
+  completedViews Int      @default(0)
+  clicks         Int      @default(0)
+  status         String   @default("ACTIVE") // ACTIVE, PAUSED, SCHEDULED, ENDED
+  startDate      DateTime @default(now())
+  endDate        DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  business       Business? @relation(fields: [businessId], references: [id], onDelete: SetNull)
+  events         AdEvent[]
+}
+
+model AdEvent {
+  id         String   @id @default(cuid())
+  adId       String
+  userId     String?
+  deviceHash String?
+  eventType  String   // IMPRESSION, VIEW, COMPLETE, CLICK
+  watchSec   Int      @default(0)
+  isGenuine  Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  ad         Advertisement @relation(fields: [adId], references: [id], onDelete: Cascade)
+}
+
+// ==========================================
+// MODULE 4: CREATOR MONTHLY MONETIZATION
+// ==========================================
+model MonthlyCreatorStatement {
+  id               String   @id @default(cuid())
+  userId           String
+  monthKey         String   // e.g. 2026-12
+  totalViews       Int      @default(0)
+  eligibleViews    Int      @default(0)
+  watchHours       Float    @default(0)
+  rpmInr           Float    @default(20)
+  estimatedEarnings Float   @default(0)
+  approvedEarnings Float    @default(0)
+  status           String   @default("ESTIMATED") // ESTIMATED, PENDING_APPROVAL, APPROVED, PAID
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, monthKey])
+}
+
+// ==========================================
+// MODULE 6 & 7: CART, ORDERS & AD WALLET
+// ==========================================
+model CartItem {
+  id        String       @id @default(cuid())
+  userId    String
+  listingId String
+  quantity  Int          @default(1)
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing   LocalListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, listingId])
+}
+
+model ShopOrder {
+  id            String   @id @default(cuid())
+  buyerId       String
+  businessId    String
+  totalInr      Float
+  paymentMethod String   @default("WALLET") // WALLET, EXTERNAL_URL, WHATSAPP_INQUIRY
+  status        String   @default("CONFIRMED") // CONFIRMED, INQUIRY_SENT, COMPLETED, CANCELLED
+  itemsJson     String
+  createdAt     DateTime @default(now())
+  buyer         User     @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  business      Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model AdWalletEntry {
+  id             String   @id @default(cuid())
+  businessId     String
+  entryType      String   // DEPOSIT, SPEND, REFUND, WITHDRAWAL
+  amountInr      Float
+  status         String   @default("COMPLETED") // PENDING, COMPLETED, FAILED
+  gatewayRef     String?
+  description    String
+  idempotencyKey String   @unique
+  createdAt      DateTime @default(now())
+  business       Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
 }

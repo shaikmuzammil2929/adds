@@ -41,6 +41,9 @@ export default function BusinessPortalPage() {
   const [aiForm, setAiForm] = useState({ jobType: 'SCRIPT', prompt: '', aspectRatio: '9:16' });
   const [docForm, setDocForm] = useState({ docType: 'GST', fileUrl: '' });
   const [teamEmail, setTeamEmail] = useState('');
+  const [adWallet, setAdWallet] = useState<any>({ availableInr: 0, totalDepositedInr: 0, totalSpentInr: 0, ads: [] });
+  const [depositAmt, setDepositAmt] = useState('1000');
+  const [promoForm, setPromoForm] = useState({ campaignName: '', mediaUrl: '', totalBudget: '500', placement: 'CREATOR_HUB_BAR' });
 
   useEffect(() => {
     const saved = localStorage.getItem('tf_bp_token');
@@ -49,7 +52,7 @@ export default function BusinessPortalPage() {
 
   const loadWorkspace = async () => {
     try {
-      const [me, c, a, p, l, t, m, ai] = await Promise.all([
+      const [me, c, a, p, l, t, m, ai, aw] = await Promise.all([
         bpFetch('/business/me'),
         bpFetch('/business/campaigns'),
         bpFetch('/business/analytics'),
@@ -58,6 +61,7 @@ export default function BusinessPortalPage() {
         bpFetch('/business/team'),
         bpFetch('/business/ad-requests'),
         bpFetch('/business/ai-studio/jobs'),
+        bpFetch('/business/ad-wallet'),
       ]);
       setBusiness(me.business);
       setCampaigns(c.items || []);
@@ -68,6 +72,7 @@ export default function BusinessPortalPage() {
       setAdRequests(m.items || []);
       setAiJobs(ai.items || []);
       setAiConfigured(ai.providerConfigured);
+      setAdWallet(aw);
     } catch (err: any) {
       setStatusMsg(err.message);
     }
@@ -361,7 +366,56 @@ export default function BusinessPortalPage() {
           </div>
         )}
 
-        {(nav === 'profile' || nav === 'verification' || nav === 'analytics' || nav === 'payments' || nav === 'team') && (
+        {nav === 'payments' && (
+          <div className="space-y-4 max-w-2xl">
+            <div className="bg-tfCard p-5 rounded-2xl border border-purple-500/25 space-y-3">
+              <h3 className="font-bold text-lg">Business Advertising Wallet</h3>
+              <div className="text-2xl font-black text-emerald-400">Available: ₹{(adWallet.availableInr || 0).toLocaleString()}</div>
+              <div className="text-xs text-[#B8B3CE]">Deposited: ₹{adWallet.totalDepositedInr || 0} • Spent: ₹{adWallet.totalSpentInr || 0}</div>
+              <div className="flex gap-2">
+                <input type="number" className="bg-tfSecondary p-2.5 rounded-xl text-sm flex-1" value={depositAmt} onChange={(e) => setDepositAmt(e.target.value)} />
+                <button
+                  onClick={async () => {
+                    await bpFetch('/business/ad-wallet/deposit', { method: 'POST', body: JSON.stringify({ amountInr: Number(depositAmt) }) });
+                    const w = await bpFetch('/business/ad-wallet');
+                    setAdWallet(w);
+                    setStatusMsg(`Deposited ₹${depositAmt} to Advertising Wallet.`);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-tfPurple text-sm font-bold"
+                >
+                  Deposit Funds
+                </button>
+              </div>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await bpFetch('/business/promote-listing', { method: 'POST', body: JSON.stringify(promoForm) });
+                const w = await bpFetch('/business/ad-wallet');
+                setAdWallet(w);
+                setPromoForm({ campaignName: '', mediaUrl: '', totalBudget: '500', placement: 'CREATOR_HUB_BAR' });
+                setStatusMsg('Product/Service Promotion launched!');
+              }}
+              className="bg-tfCard p-5 rounded-2xl border border-purple-500/25 space-y-3"
+            >
+              <h3 className="font-bold">Promote Product / Service (Meta-Ads Style)</h3>
+              <input className="w-full bg-tfSecondary p-2.5 rounded-xl text-sm" placeholder="Campaign Name" value={promoForm.campaignName} onChange={(e) => setPromoForm({ ...promoForm, campaignName: e.target.value })} required />
+              <input className="w-full bg-tfSecondary p-2.5 rounded-xl text-sm" placeholder="Promotional Image/Video URL" value={promoForm.mediaUrl} onChange={(e) => setPromoForm({ ...promoForm, mediaUrl: e.target.value })} required />
+              <div className="grid grid-cols-2 gap-2">
+                <input type="number" className="bg-tfSecondary p-2.5 rounded-xl text-sm" placeholder="Total Budget (₹)" value={promoForm.totalBudget} onChange={(e) => setPromoForm({ ...promoForm, totalBudget: e.target.value })} />
+                <select className="bg-tfSecondary p-2.5 rounded-xl text-sm" value={promoForm.placement} onChange={(e) => setPromoForm({ ...promoForm, placement: e.target.value })}>
+                  <option value="CREATOR_HUB_BAR">Creator Hub Ad Bar</option>
+                  <option value="FEED">Feed Ads</option>
+                  <option value="REELS">Reels Ads</option>
+                  <option value="SHOP">Sponsored Shop</option>
+                </select>
+              </div>
+              <button className="px-5 py-2.5 rounded-xl bg-tfPink text-sm font-bold">Launch Promotion</button>
+            </form>
+          </div>
+        )}
+
+        {(nav === 'profile' || nav === 'verification' || nav === 'analytics' || nav === 'team') && (
           <div className="bg-tfCard p-6 rounded-2xl border border-purple-500/25 space-y-3">
             <h3 className="font-bold text-lg capitalize">{nav.replace('-', ' ')}</h3>
             <p className="text-sm text-[#B8B3CE]">

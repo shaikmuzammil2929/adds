@@ -154,4 +154,70 @@ describe('TicketFree Unified Backend API Acceptance Tests', () => {
     expect(allowed.status).toBe(200);
     expect(allowed.body.metrics.totalUsers).toBeGreaterThan(0);
   });
+
+  it('MOD-1: Universal Ads fetch & genuine event tracking with duplicate filtering', async () => {
+    const adsRes = await request(app).get('/api/v1/ads?placement=CREATOR_HUB_BAR');
+    expect(adsRes.status).toBe(200);
+    if (adsRes.body.items.length > 0) {
+      const adId = adsRes.body.items[0].id;
+      const ev1 = await request(app)
+        .post(`/api/v1/ads/${adId}/events`)
+        .set('Authorization', `Bearer ${creatorToken}`)
+        .send({ eventType: 'CLICK' });
+      expect(ev1.status).toBe(200);
+      expect(ev1.body.isGenuine).toBe(true);
+
+      const ev2 = await request(app)
+        .post(`/api/v1/ads/${adId}/events`)
+        .set('Authorization', `Bearer ${creatorToken}`)
+        .send({ eventType: 'CLICK' });
+      expect(ev2.body.isGenuine).toBe(false);
+    }
+  });
+
+  it('MOD-4: Monthly Creator Monetization progress & Admin monthly statement calculation', async () => {
+    const monMe = await request(app)
+      .get('/api/v1/monetization/me')
+      .set('Authorization', `Bearer ${creatorToken}`);
+    expect(monMe.status).toBe(200);
+    expect(monMe.body.eligibility.minFollowers).toBeGreaterThan(0);
+
+    const calc = await request(app)
+      .post('/api/v1/admin/monetization/calculate-month')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({});
+    expect(calc.status).toBe(200);
+    expect(calc.body.count).toBeGreaterThan(0);
+  });
+
+  it('MOD-6 & MOD-7: Business Ad Wallet deposit, Promote listing & Customer Shop Cart + Atomic Wallet Checkout', async () => {
+    const dep = await request(app)
+      .post('/api/v1/business/ad-wallet/deposit')
+      .set('Authorization', `Bearer ${businessToken}`)
+      .send({ amountInr: 2000 });
+    expect(dep.status).toBe(201);
+
+    const promo = await request(app)
+      .post('/api/v1/business/promote-listing')
+      .set('Authorization', `Bearer ${businessToken}`)
+      .send({
+        campaignName: 'Test Promoted Product',
+        mediaUrl: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=500',
+        totalBudget: 500,
+        placement: 'CREATOR_HUB_BAR',
+      });
+    expect(promo.status).toBe(201);
+
+    const shops = await request(app).get('/api/v1/shop/shops');
+    expect(shops.status).toBe(200);
+    const listing = shops.body.items[0]?.listings[0];
+    if (listing) {
+      const orderRes = await request(app)
+        .post('/api/v1/shop/orders')
+        .set('Authorization', `Bearer ${creatorToken}`)
+        .send({ listingId: listing.id, quantity: 1, paymentMethod: 'WALLET' });
+      expect(orderRes.status).toBe(201);
+      expect(orderRes.body.order.paymentMethod).toBe('WALLET');
+    }
+  });
 });

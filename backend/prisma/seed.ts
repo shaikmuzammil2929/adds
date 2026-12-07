@@ -83,20 +83,20 @@ async function main() {
     },
   });
 
-  // 2. Coin Config & Reward Reserve
+  // 2. Coin Config (100 Coins = ₹5 initial configurable rate) & Reward Reserve
   const existingCoinCfg = await prisma.coinConfig.findFirst();
   if (!existingCoinCfg) {
     await prisma.coinConfig.create({
       data: {
-        conversionRateInr: 100,
+        conversionRateInr: 0.05,
         redemptionThresholdCoins: 100,
-        redemptionCashInr: 10000,
+        redemptionCashInr: 5,
         coinsPerDailyAd: 1,
         coinsPerReferral: 3,
         dailyLimit: 1,
-        termsVersion: 'v2.1-proposed',
+        termsVersion: 'v2.2-initial',
         enabled: true,
-        cashRedemptionEnabled: false,
+        cashRedemptionEnabled: true,
       },
     });
   }
@@ -356,6 +356,45 @@ async function main() {
   // 9. App Settings & Feature Flags
   await prisma.appSetting.upsert({ where: { key: 'max_video_duration_sec' }, update: {}, create: { key: 'max_video_duration_sec', value: '180' } });
   await prisma.appSetting.upsert({ where: { key: 'min_withdrawal_inr' }, update: {}, create: { key: 'min_withdrawal_inr', value: '500' } });
+  await prisma.appSetting.upsert({ where: { key: 'monetization_min_followers' }, update: {}, create: { key: 'monetization_min_followers', value: '1000' } });
+  await prisma.appSetting.upsert({ where: { key: 'monetization_min_watch_hours' }, update: {}, create: { key: 'monetization_min_watch_hours', value: '1000' } });
+  await prisma.appSetting.upsert({ where: { key: 'monetization_rpm_inr' }, update: {}, create: { key: 'monetization_rpm_inr', value: '25' } });
+
+  // 10. Seed Universal Advertisements (Creator Hub Bar + Feed)
+  const adCount = await prisma.advertisement.count();
+  if (adCount === 0) {
+    await prisma.advertisement.createMany({
+      data: [
+        {
+          businessId: business?.id || null,
+          title: 'Spice Bazaar Festival Combo — Order Fresh!',
+          description: 'Flat 10% OFF on family festival packs & corporate tiffins.',
+          mediaType: 'IMAGE',
+          mediaUrl: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=700',
+          destinationUrl: 'https://ticketfree.app/shop',
+          placement: 'CREATOR_HUB_BAR',
+          budgetInr: 5000,
+          status: 'ACTIVE',
+          startDate: new Date(),
+          endDate: new Date(Date.now() + 30 * 86400000),
+        },
+        {
+          businessId: business?.id || null,
+          title: 'Upcoming Indie Film Trailer — Watch Now',
+          description: 'Official teaser promo! Participate in the Creator Hub challenge.',
+          mediaType: 'VIDEO',
+          mediaUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
+          thumbnailUrl: 'https://images.unsplash.com/photo-1485846234645-a62644f84728?w=700',
+          destinationUrl: 'https://ticketfree.app/campaigns',
+          placement: 'CREATOR_HUB_BAR',
+          budgetInr: 10000,
+          status: 'ACTIVE',
+          startDate: new Date(),
+          endDate: new Date(Date.now() + 30 * 86400000),
+        },
+      ],
+    });
+  }
   await prisma.featureFlag.upsert({ where: { key: 'coin_centre_enabled' }, update: {}, create: { key: 'coin_centre_enabled', enabled: true, description: 'Jai Shri Ram Coin Centre UI' } });
   await prisma.featureFlag.upsert({ where: { key: 'coin_cash_redemption_enabled' }, update: {}, create: { key: 'coin_cash_redemption_enabled', enabled: false, description: 'Requires owner & legal compliance sign-off' } });
   await prisma.featureFlag.upsert({ where: { key: 'live_streaming_enabled' }, update: {}, create: { key: 'live_streaming_enabled', enabled: false, description: 'Later phase - gated by RTMP & moderation policy' } });
