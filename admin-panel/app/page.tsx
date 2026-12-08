@@ -6,6 +6,7 @@ import {
   Sparkles, Radio, Megaphone, Trophy, BarChart3, Wallet, ArrowDownCircle,
   CreditCard, FileBarChart2, FileSpreadsheet, ShieldCheck, Plug, Settings,
   History, LogOut, Search, Download, Menu, X, Upload, Trash2, Eye, RotateCcw,
+  TrendingUp, ArrowUpRight, CheckCircle2, WifiOff,
 } from 'lucide-react';
 import { adminFetch, API_URL, getApiUrl } from '../lib/api';
 
@@ -28,7 +29,6 @@ const MODULES = [
   { key: 'reports', label: 'Reports', icon: FileBarChart2 },
   { key: 'csv', label: 'CSV Import / Export', icon: FileSpreadsheet },
   { key: 'admins', label: 'Admin Roles & RBAC', icon: ShieldCheck },
-  { key: 'integrations', label: 'Integrations (AWS/RZP)', icon: Plug },
   { key: 'settings', label: 'Settings & Flags', icon: Settings },
   { key: 'audit', label: 'Audit Logs', icon: History },
 ] as const;
@@ -41,6 +41,7 @@ export default function AdminPanelPage() {
   const [password, setPassword] = useState('TicketFree@2026');
   const [apiUrlInput, setApiUrlInput] = useState(API_URL);
   const [showApiConfig, setShowApiConfig] = useState(false);
+  const [previewMode, setPreviewMode] = useState(false);
   const [authError, setAuthError] = useState('');
   const [active, setActive] = useState<ModuleKey>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -107,8 +108,38 @@ export default function AdminPanelPage() {
   };
 
   useEffect(() => {
-    if (token) loadAll();
-  }, [token]);
+    if (token && !previewMode) loadAll();
+  }, [token, previewMode]);
+
+  const enterPreviewMode = () => {
+    setPreviewMode(true);
+    setToken('preview-mode');
+    setDash({
+      metrics: {
+        totalUsers: 6,
+        activeUsers: 6,
+        totalReels: 3,
+        totalPhotos: 0,
+        totalStories: 0,
+        totalLiveSessions: 0,
+        totalVideoViews: 62112,
+        totalWatchHours: 70,
+        totalFollowers: 0,
+        totalLikes: 6180,
+        totalComments: 0,
+        totalShares: 732,
+        totalAds: 7,
+        totalAdImpressions: 0,
+        totalAdClicks: 5,
+        campaignRevenueInr: 0,
+        totalCreatorEarningsInr: 6500,
+        totalWithdrawalsInr: 0,
+        payoutRequestsPending: 0,
+        netPlatformRevenueInr: 0,
+      },
+    });
+    setMsg('Preview Mode active — connect a live Backend API URL for real-time database sync.');
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -182,7 +213,18 @@ export default function AdminPanelPage() {
               <p className="text-xs text-[#B8B3CE]">Enterprise Control &amp; Live Website CMS</p>
             </div>
           </div>
-          {authError && <div className="p-3 rounded-lg bg-red-500/20 text-xs text-red-200">{authError}</div>}
+          {authError && (
+            <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-xs text-red-200 space-y-2">
+              <div>{authError}</div>
+              <button
+                type="button"
+                onClick={enterPreviewMode}
+                className="w-full py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold transition"
+              >
+                Open Mobile / Offline Preview Mode
+              </button>
+            </div>
+          )}
           <input className="w-full bg-tfSecondary border border-purple-500/30 rounded-xl px-4 py-3 text-sm" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Admin Email" />
           <input type="password" className="w-full bg-tfSecondary border border-purple-500/30 rounded-xl px-4 py-3 text-sm" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" />
           <div className="text-right">
@@ -205,27 +247,27 @@ export default function AdminPanelPage() {
   }
 
   const m = dash?.metrics || {};
-  const kpiCards: { label: string; val: any; target: ModuleKey }[] = [
-    { label: 'Total Users', val: m.totalUsers, target: 'users' },
-    { label: 'Active Users', val: m.activeUsers, target: 'users' },
-    { label: 'Total Reels', val: m.totalReels, target: 'reels' },
-    { label: 'Total Photos', val: m.totalPhotos, target: 'photos' },
-    { label: 'Total Stories', val: m.totalStories, target: 'photos' },
-    { label: 'Live Sessions', val: m.totalLiveSessions, target: 'live' },
-    { label: 'Total Video Views', val: (m.totalVideoViews || 0).toLocaleString(), target: 'reels' },
-    { label: 'Total Watch Hours', val: m.totalWatchHours, target: 'creators' },
-    { label: 'Total Followers', val: m.totalFollowers, target: 'users' },
-    { label: 'Total Likes', val: (m.totalLikes || 0).toLocaleString(), target: 'reels' },
-    { label: 'Total Comments', val: m.totalComments, target: 'reels' },
-    { label: 'Total Shares', val: (m.totalShares || 0).toLocaleString(), target: 'reels' },
-    { label: 'Total Ads', val: m.totalAds, target: 'ads' },
-    { label: 'Ad Impressions', val: (m.totalAdImpressions || 0).toLocaleString(), target: 'ads' },
-    { label: 'Ad Clicks', val: m.totalAdClicks, target: 'ads' },
-    { label: 'Platform Revenue', val: `₹${(m.campaignRevenueInr || 0).toLocaleString()}`, target: 'revenue' },
-    { label: 'Creator Earnings', val: `₹${(m.totalCreatorEarningsInr || 0).toLocaleString()}`, target: 'earnings' },
-    { label: 'Total Withdrawals', val: `₹${(m.totalWithdrawalsInr || 0).toLocaleString()}`, target: 'withdrawals' },
-    { label: 'Pending Payouts', val: m.payoutRequestsPending, target: 'withdrawals' },
-    { label: 'Net Revenue', val: `₹${(m.netPlatformRevenueInr || 0).toLocaleString()}`, target: 'revenue' },
+  const kpiCards: { label: string; val: any; target: ModuleKey; icon: any; accent: string; tag: string }[] = [
+    { label: 'Total Users', val: m.totalUsers, target: 'users', icon: Users, accent: 'from-violet-500 to-purple-600', tag: 'Audience' },
+    { label: 'Active Users', val: m.activeUsers, target: 'users', icon: CheckCircle2, accent: 'from-emerald-500 to-teal-600', tag: 'Live' },
+    { label: 'Total Reels', val: m.totalReels, target: 'reels', icon: Film, accent: 'from-pink-500 to-rose-600', tag: 'Content' },
+    { label: 'Total Photos', val: m.totalPhotos, target: 'photos', icon: ImageIcon, accent: 'from-sky-500 to-blue-600', tag: 'Media' },
+    { label: 'Total Stories', val: m.totalStories, target: 'photos', icon: Sparkles, accent: 'from-amber-500 to-orange-600', tag: '24h' },
+    { label: 'Live Sessions', val: m.totalLiveSessions, target: 'live', icon: Radio, accent: 'from-red-500 to-pink-600', tag: 'Stream' },
+    { label: 'Total Video Views', val: (m.totalVideoViews || 0).toLocaleString(), target: 'reels', icon: Eye, accent: 'from-indigo-500 to-violet-600', tag: 'Reach' },
+    { label: 'Total Watch Hours', val: m.totalWatchHours, target: 'creators', icon: TrendingUp, accent: 'from-cyan-500 to-blue-600', tag: 'Retention' },
+    { label: 'Total Followers', val: m.totalFollowers, target: 'users', icon: Users, accent: 'from-fuchsia-500 to-purple-600', tag: 'Social' },
+    { label: 'Total Likes', val: (m.totalLikes || 0).toLocaleString(), target: 'reels', icon: Sparkles, accent: 'from-rose-500 to-pink-600', tag: 'Engagement' },
+    { label: 'Total Comments', val: m.totalComments, target: 'reels', icon: FileEdit, accent: 'from-blue-500 to-indigo-600', tag: 'Community' },
+    { label: 'Total Shares', val: (m.totalShares || 0).toLocaleString(), target: 'reels', icon: ArrowUpRight, accent: 'from-teal-500 to-emerald-600', tag: 'Viral' },
+    { label: 'Total Ads', val: m.totalAds, target: 'ads', icon: Megaphone, accent: 'from-orange-500 to-amber-600', tag: 'Campaigns' },
+    { label: 'Ad Impressions', val: (m.totalAdImpressions || 0).toLocaleString(), target: 'ads', icon: BarChart3, accent: 'from-purple-500 to-indigo-600', tag: 'Ads' },
+    { label: 'Ad Clicks', val: m.totalAdClicks, target: 'ads', icon: ArrowUpRight, accent: 'from-pink-500 to-fuchsia-600', tag: 'CTR' },
+    { label: 'Platform Revenue', val: `₹${(m.campaignRevenueInr || 0).toLocaleString()}`, target: 'revenue', icon: CreditCard, accent: 'from-emerald-500 to-green-600', tag: 'Gross' },
+    { label: 'Creator Earnings', val: `₹${(m.totalCreatorEarningsInr || 0).toLocaleString()}`, target: 'earnings', icon: Trophy, accent: 'from-amber-400 to-yellow-600', tag: 'Creators' },
+    { label: 'Total Withdrawals', val: `₹${(m.totalWithdrawalsInr || 0).toLocaleString()}`, target: 'withdrawals', icon: ArrowDownCircle, accent: 'from-sky-500 to-cyan-600', tag: 'Payouts' },
+    { label: 'Pending Payouts', val: m.payoutRequestsPending, target: 'withdrawals', icon: Wallet, accent: 'from-rose-500 to-orange-600', tag: 'Queue' },
+    { label: 'Net Revenue', val: `₹${(m.netPlatformRevenueInr || 0).toLocaleString()}`, target: 'revenue', icon: BarChart3, accent: 'from-violet-500 to-fuchsia-600', tag: 'Net' },
   ];
 
   const SidebarContent = () => (
@@ -265,6 +307,7 @@ export default function AdminPanelPage() {
       <button
         onClick={() => {
           localStorage.removeItem('tf_admin_token');
+          setPreviewMode(false);
           setToken(null);
         }}
         className="mt-2 flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:bg-red-500/10 rounded-xl"
@@ -275,7 +318,7 @@ export default function AdminPanelPage() {
   );
 
   return (
-    <div className="min-h-screen flex bg-tfBg text-white">
+    <div className="min-h-screen flex bg-tfBg text-white overflow-x-hidden">
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex w-64 bg-tfSecondary border-r border-purple-500/20 p-3 flex-col shrink-0">
         <SidebarContent />
@@ -283,8 +326,8 @@ export default function AdminPanelPage() {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 md:hidden flex">
-          <aside className="w-68 bg-tfSecondary p-3 flex flex-col h-full">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm md:hidden flex">
+          <aside className="w-72 max-w-[85vw] bg-tfSecondary border-r border-purple-500/30 p-3 flex flex-col h-full">
             <SidebarContent />
           </aside>
           <div className="flex-1" onClick={() => setMobileMenuOpen(false)} />
@@ -292,42 +335,87 @@ export default function AdminPanelPage() {
       )}
 
       {/* Main */}
-      <main className="flex-1 p-4 md:p-6 overflow-y-auto min-w-0">
-        <header className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-purple-500/20">
-          <div className="flex items-center gap-3">
-            <button className="md:hidden p-2 rounded-xl bg-tfCard" onClick={() => setMobileMenuOpen(true)}>
-              <Menu size={18} />
-            </button>
-            <h2 className="text-lg md:text-xl font-extrabold">{MODULES.find((x) => x.key === active)?.label}</h2>
+      <main className="flex-1 p-3 sm:p-4 md:p-6 overflow-y-auto min-w-0">
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-purple-500/20">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button className="md:hidden p-2 rounded-xl bg-tfCard border border-purple-500/30 shrink-0" onClick={() => setMobileMenuOpen(true)} aria-label="Open menu">
+                <Menu size={18} />
+              </button>
+              <h2 className="text-base sm:text-lg md:text-xl font-extrabold truncate">{MODULES.find((x) => x.key === active)?.label}</h2>
+            </div>
+            {previewMode && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-[10px] font-bold text-amber-300 shrink-0">
+                <WifiOff size={11} /> Preview
+              </span>
+            )}
           </div>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 bg-tfCard px-3 py-2 rounded-xl border border-purple-500/25">
-              <Search size={14} className="text-[#B8B3CE]" />
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
+            <div className="flex items-center gap-2 bg-tfCard px-3 py-2 rounded-xl border border-purple-500/25 flex-1 sm:flex-initial">
+              <Search size={14} className="text-[#B8B3CE] shrink-0" />
               <input
-                className="bg-transparent text-xs outline-none w-36 md:w-48"
+                className="bg-transparent text-xs outline-none w-full sm:w-48"
                 placeholder="Search..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && loadAll()}
               />
             </div>
-            {msg && <span className="text-xs text-amber-300">{msg}</span>}
+            {msg && <span className="text-xs text-amber-300 w-full sm:w-auto">{msg}</span>}
           </div>
         </header>
 
-        {/* 1. DASHBOARD (20 Clickable KPI Cards) */}
+        {/* 1. DASHBOARD (20 Clickable KPI Cards - Grand SaaS View) */}
         {active === 'dashboard' && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3">
-            {kpiCards.map((c) => (
-              <button
-                key={c.label}
-                onClick={() => setActive(c.target)}
-                className="bg-tfCard hover:border-tfPink/50 p-4 rounded-2xl border border-purple-500/25 text-left transition"
-              >
-                <div className="text-[11px] text-[#B8B3CE]">{c.label}</div>
-                <div className="text-xl font-black mt-1">{c.val ?? 0}</div>
-              </button>
-            ))}
+          <div className="space-y-5">
+            <div className="relative overflow-hidden rounded-2xl border border-purple-500/30 bg-gradient-to-r from-[#1E1148] via-[#271259] to-[#34114B] p-4 sm:p-6 shadow-xl shadow-purple-950/40">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-[11px] font-bold text-tfPink mb-2">
+                    <Sparkles size={12} /> R ADDS Enterprise Command Center
+                  </div>
+                  <h3 className="text-lg sm:text-2xl font-black tracking-tight">Platform Performance &amp; Live Control</h3>
+                  <p className="text-xs sm:text-sm text-[#C9C3DF] mt-1">
+                    Real-time metrics across users, reels, ads, creator earnings, and payouts. Tap any card to manage.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button onClick={() => setActive('cms')} className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition">
+                    Edit Website CMS
+                  </button>
+                  <button onClick={() => setActive('ads')} className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-tfPurple to-tfPink text-xs font-bold shadow-lg shadow-pink-500/20 transition">
+                    Manage Ads
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+              {kpiCards.map((c) => {
+                const Icon = c.icon;
+                return (
+                  <button
+                    key={c.label}
+                    onClick={() => setActive(c.target)}
+                    className="group relative overflow-hidden bg-gradient-to-br from-[#1C1242]/95 via-[#150E32]/95 to-[#100926]/95 hover:border-tfPink/60 p-4 rounded-2xl border border-purple-500/25 text-left transition-all duration-200 hover:-translate-y-0.5 shadow-lg shadow-purple-950/30"
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <span className={`w-9 h-9 rounded-xl bg-gradient-to-br ${c.accent} flex items-center justify-center shadow-md`}>
+                        <Icon size={17} className="text-white" />
+                      </span>
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/5 text-[#B8B3CE] group-hover:text-white transition">
+                        {c.tag}
+                      </span>
+                    </div>
+                    <div className="text-xs font-medium text-[#B8B3CE]">{c.label}</div>
+                    <div className="text-2xl font-black tracking-tight mt-1 text-white flex items-baseline justify-between">
+                      <span>{c.val ?? 0}</span>
+                      <ArrowUpRight size={14} className="text-tfPink opacity-0 group-hover:opacity-100 transition" />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -740,23 +828,10 @@ export default function AdminPanelPage() {
           </div>
         )}
 
-        {/* 18 & 19. ADMIN ROLES & INTEGRATIONS */}
-        {(active === 'admins' || active === 'integrations') && (
+        {/* 18. ADMIN ROLES & RBAC */}
+        {active === 'admins' && (
           <div className="space-y-4">
-            <div className="bg-tfCard p-5 rounded-2xl space-y-2 text-xs">
-              <div className="font-bold text-sm">Connected Cloud &amp; Payment Integrations (Secrets Masked)</div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                {(dash?.providers || []).map((p: any) => (
-                  <div key={p.name} className="bg-tfSecondary p-3 rounded-xl">
-                    <div className="font-bold">{p.name}</div>
-                    <div className={p.configured ? 'text-emerald-400 font-bold' : 'text-amber-400'}>
-                      {p.configured ? `CONNECTED (${p.provider})` : 'UNCONFIGURED'}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="bg-tfCard p-5 rounded-2xl text-xs space-y-1">
+            <div className="bg-tfCard p-5 rounded-2xl border border-purple-500/25 text-xs space-y-2">
               <div className="font-bold text-sm">RBAC Roles Active</div>
               <p className="text-[#B8B3CE]">Super Admin (`ADMIN`), Content Moderator (`MODERATOR`), Finance Manager (`FINANCE_ADMIN`), Business Owner (`BUSINESS_OWNER`), Creator (`CREATOR`).</p>
             </div>
