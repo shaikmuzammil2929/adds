@@ -62,18 +62,61 @@ export default function AdminPanelPage() {
   // Forms
   const [cmsForm, setCmsForm] = useState({ sectionKey: '', title: '', subtitle: '', description: '', buttonText: '', buttonUrl: '', imageUrl: '' });
   const [mediaForm, setMediaForm] = useState({ title: '', mediaType: 'IMAGE', sectionKey: 'hero', aspectRatio: '16:9', url: '' });
+  const [contentForm, setContentForm] = useState({ title: '', caption: '', mediaType: 'REEL', thumbnailUrl: '' });
   const [adForm, setAdForm] = useState({ title: '', description: '', mediaType: 'IMAGE', mediaUrl: '', destinationUrl: 'https://adds-pxua.vercel.app', placement: 'CREATOR_HUB_BAR', budgetInr: '5000' });
   const [csvImportText, setCsvImportText] = useState('sectionKey,title,description\npromo_banner,Festival Offer,Flat 20% OFF');
   const [csvPreview, setCsvPreview] = useState<any>(null);
 
+  const syncStore = (key: string, items: any[]) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(items));
+    } catch {}
+  };
+
+  const readStore = (key: string, fallback: any[]) => {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return fallback;
+  };
+
   const populatePastData = () => {
+    const defaultCms = [
+      { id: 'cms-1', sectionKey: 'hero', title: 'R ADDS — Create, Share, Go Live & Grow', subtitle: 'Creator & Brand Advertising Platform', description: 'Watch Reels, join creator challenges, earn daily coins, and promote brands across R ADDS.', buttonText: 'Explore Reels', buttonUrl: '/', version: 1, isPublished: true },
+      { id: 'cms-2', sectionKey: 'live_activity', title: 'Live Activity', subtitle: '+2921 views', description: '₹265', buttonText: 'Open Creator Hub', buttonUrl: '/creator-hub', version: 1, isPublished: true },
+      { id: 'cms-3', sectionKey: 'trending_challenges', title: 'Trending Challenges', subtitle: 'Monthly Creator Contests', description: 'Participate in sponsored reel challenges and win cash prize pools.', buttonText: 'View All →', buttonUrl: '/challenges', version: 1, isPublished: true },
+    ];
+    const defaultMedia = [
+      { id: 'med-1', title: 'Creator Studio Banner', mediaType: 'IMAGE', sectionKey: 'hero', aspectRatio: '16:9', url: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=600' },
+      { id: 'med-2', title: 'Mumbai Dance Reel Cover', mediaType: 'IMAGE', sectionKey: 'reels', aspectRatio: '9:16', url: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=600' },
+      { id: 'med-3', title: 'Indie Music Live Session', mediaType: 'IMAGE', sectionKey: 'ads', aspectRatio: '16:9', url: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600' },
+      { id: 'med-4', title: 'Filmmaker Behind The Scenes', mediaType: 'IMAGE', sectionKey: 'avatar', aspectRatio: '1:1', url: 'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?w=600' },
+    ];
+    const defaultVideos = [
+      { id: 'v-1', title: 'Mumbai Street Dance Challenge', caption: 'Top trending dance reel #RAdds #Dance', mediaType: 'REEL', thumbnailUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=400', rawViews: 28400, verifiedViews: 26100, likesCount: 3120, sharesCount: 410, moderationStatus: 'APPROVED', creator: { username: 'realtester' } },
+      { id: 'v-2', title: 'Indie Filmmaking Behind the Scenes', caption: 'Lighting setup for night reels', mediaType: 'REEL', thumbnailUrl: 'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?w=400', rawViews: 19212, verifiedViews: 17900, likesCount: 1890, sharesCount: 202, moderationStatus: 'APPROVED', creator: { username: 'emma_wilson' } },
+      { id: 'v-3', title: 'Spice Bazaar Festive Showcase', caption: 'Festive deals & brand spotlight', mediaType: 'REEL', thumbnailUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400', rawViews: 14500, verifiedViews: 13200, likesCount: 1170, sharesCount: 120, moderationStatus: 'APPROVED', creator: { username: 'spice_bazaar' } },
+      { id: 'p-1', title: 'Studio Portrait Shoot', caption: 'Creator Hub featured photo', mediaType: 'PHOTO', thumbnailUrl: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400', rawViews: 4200, verifiedViews: 3980, likesCount: 640, sharesCount: 45, moderationStatus: 'APPROVED', creator: { username: 'emma_wilson' } },
+      { id: 'p-2', title: 'Backstage Acoustic Night', caption: 'Live music highlights', mediaType: 'PHOTO', thumbnailUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400', rawViews: 3150, verifiedViews: 2900, likesCount: 420, sharesCount: 28, moderationStatus: 'APPROVED', creator: { username: 'realtester' } },
+      { id: 's-1', title: '24h Creator Challenge Story', caption: 'Join today for bonus coins!', mediaType: 'STORY', thumbnailUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=400', rawViews: 6100, verifiedViews: 5800, likesCount: 810, sharesCount: 64, moderationStatus: 'APPROVED', creator: { username: 'realtester' } },
+      { id: 's-2', title: 'Festival Flash Offer Story', caption: 'Limited 24h brand promo', mediaType: 'STORY', thumbnailUrl: 'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?w=400', rawViews: 4900, verifiedViews: 4510, likesCount: 530, sharesCount: 39, moderationStatus: 'APPROVED', creator: { username: 'spice_bazaar' } },
+    ];
+    const defaultAds = [
+      { id: 'ad-1', title: 'R ADDS Launch Promo', mediaType: 'IMAGE', mediaUrl: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400', placement: 'CREATOR_HUB_BAR', status: 'ACTIVE', impressions: 1240, genuineViews: 980, clicks: 5, budgetInr: 5000, destinationUrl: 'https://adds-pxua.vercel.app' },
+      { id: 'ad-2', title: 'Spice Bazaar Diwali Sale', mediaType: 'VIDEO', mediaUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400', placement: 'FEED', status: 'ACTIVE', impressions: 860, genuineViews: 710, clicks: 12, budgetInr: 12000, destinationUrl: 'https://adds-pxua.vercel.app' },
+    ];
+
     setDash({
       metrics: {
         totalUsers: 6,
         activeUsers: 6,
         totalReels: 3,
-        totalPhotos: 0,
-        totalStories: 0,
+        totalPhotos: 2,
+        totalStories: 2,
         totalLiveSessions: 0,
         totalVideoViews: 62112,
         totalWatchHours: 70,
@@ -91,26 +134,16 @@ export default function AdminPanelPage() {
         netPlatformRevenueInr: 0,
       },
     });
-    setCmsSections([
-      { id: 'cms-1', sectionKey: 'hero', title: 'R ADDS — Create, Share, Go Live & Grow', subtitle: 'Creator & Brand Advertising Platform', description: 'Watch Reels, join creator challenges, earn daily coins, and promote brands across R ADDS.', buttonText: 'Explore Reels', buttonUrl: '/', version: 1, isPublished: true },
-      { id: 'cms-2', sectionKey: 'live_activity', title: 'Live Activity', subtitle: 'Creator Hub & Daily Coins', description: 'Check in daily, watch promoted reels, and earn coins redeemable for cash.', buttonText: 'Open Creator Hub', buttonUrl: '/creator-hub', version: 1, isPublished: true },
-      { id: 'cms-3', sectionKey: 'trending_challenges', title: 'Trending Challenges', subtitle: 'Monthly Creator Contests', description: 'Participate in sponsored reel challenges and win cash prize pools.', buttonText: 'Join Challenge', buttonUrl: '/challenges', version: 1, isPublished: true },
-    ]);
+    setCmsSections(readStore('radds_cms_sections', defaultCms));
+    setMediaAssets(readStore('radds_media_assets', defaultMedia));
     setUsers([
       { id: 'u-1', displayName: 'TicketFree Admin', username: 'ticketfree_admin', email: 'admin@ticketfree.app', role: 'ADMIN', isVerified: true, status: 'ACTIVE' },
       { id: 'u-2', displayName: 'Aarav Sharma', username: 'realtester', email: 'creator@ticketfree.app', role: 'CREATOR', isVerified: true, status: 'ACTIVE' },
       { id: 'u-3', displayName: 'Emma Wilson', username: 'emma_wilson', email: 'emma@ticketfree.app', role: 'INFLUENCER', isVerified: true, status: 'ACTIVE' },
       { id: 'u-4', displayName: 'Vikram Patel', username: 'spice_bazaar', email: 'business@ticketfree.app', role: 'BUSINESS_OWNER', isVerified: true, status: 'ACTIVE' },
     ]);
-    setVideos([
-      { id: 'v-1', title: 'Mumbai Street Dance Challenge', contentType: 'REEL', viewsCount: 28400, likesCount: 3120, sharesCount: 410, moderationStatus: 'APPROVED', creator: { username: 'realtester' } },
-      { id: 'v-2', title: 'Indie Filmmaking Behind the Scenes', contentType: 'REEL', viewsCount: 19212, likesCount: 1890, sharesCount: 202, moderationStatus: 'APPROVED', creator: { username: 'emma_wilson' } },
-      { id: 'v-3', title: 'Spice Bazaar Festive Showcase', contentType: 'REEL', viewsCount: 14500, likesCount: 1170, sharesCount: 120, moderationStatus: 'APPROVED', creator: { username: 'spice_bazaar' } },
-    ]);
-    setAds([
-      { id: 'ad-1', title: 'R ADDS Launch Promo', mediaType: 'IMAGE', placement: 'CREATOR_HUB_BAR', status: 'ACTIVE', impressionsCount: 0, clicksCount: 5, budgetInr: 5000, destinationUrl: 'https://adds-pxua.vercel.app' },
-      { id: 'ad-2', title: 'Spice Bazaar Diwali Sale', mediaType: 'VIDEO', placement: 'FEED_BANNER', status: 'ACTIVE', impressionsCount: 0, clicksCount: 0, budgetInr: 12000, destinationUrl: 'https://adds-pxua.vercel.app' },
-    ]);
+    setVideos(readStore('radds_videos', defaultVideos));
+    setAds(readStore('radds_ads', defaultAds));
     setCoinsData({
       config: { conversionRateInr: 0.05, redemptionThresholdCoins: 100, redemptionCashInr: 5, coinsPerDailyAd: 1, coinsPerReferral: 3 },
       reserve: { fundedAmountInr: 500000, reservedInr: 0, paidInr: 0, status: 'ACTIVE' },
@@ -204,6 +237,26 @@ export default function AdminPanelPage() {
   };
 
   const handleS3FileUpload = async (file: File) => {
+    if (previewMode) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const newItem = {
+          id: `med-${Date.now()}`,
+          title: mediaForm.title || file.name,
+          mediaType: file.type.startsWith('video') ? 'VIDEO' : 'IMAGE',
+          sectionKey: mediaForm.sectionKey,
+          aspectRatio: mediaForm.aspectRatio,
+          url: String(reader.result || ''),
+        };
+        const next = [newItem, ...mediaAssets];
+        setMediaAssets(next);
+        syncStore('radds_media_assets', next);
+        setMediaForm({ ...mediaForm, title: '', url: '' });
+        setMsg('Media uploaded & synced to website!');
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
     try {
       setMsg('Initializing secure S3 upload...');
       const init = await adminFetch('/media/upload-init', {
@@ -443,6 +496,15 @@ export default function AdminPanelPage() {
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
+                if (previewMode) {
+                  const newSec = { id: `cms-${Date.now()}`, ...cmsForm, version: 1, isPublished: true };
+                  const next = [newSec, ...cmsSections.filter((x) => x.sectionKey !== cmsForm.sectionKey)];
+                  setCmsSections(next);
+                  syncStore('radds_cms_sections', next);
+                  setCmsForm({ sectionKey: '', title: '', subtitle: '', description: '', buttonText: '', buttonUrl: '', imageUrl: '' });
+                  setMsg('Section published to live website!');
+                  return;
+                }
                 await adminFetch('/cms/admin/sections', { method: 'POST', body: JSON.stringify(cmsForm) });
                 setCmsForm({ sectionKey: '', title: '', subtitle: '', description: '', buttonText: '', buttonUrl: '', imageUrl: '' });
                 setMsg('Section published to live website!');
@@ -475,6 +537,13 @@ export default function AdminPanelPage() {
                       onClick={async () => {
                         const newTitle = window.prompt('Update Heading / Title:', s.title);
                         if (newTitle) {
+                          if (previewMode) {
+                            const next = cmsSections.map((x) => (x.id === s.id ? { ...x, title: newTitle, version: (x.version || 1) + 1 } : x));
+                            setCmsSections(next);
+                            syncStore('radds_cms_sections', next);
+                            setMsg(`Updated "${s.sectionKey}" on live website!`);
+                            return;
+                          }
                           await adminFetch(`/cms/admin/sections/${s.id}`, { method: 'PATCH', body: JSON.stringify({ title: newTitle }) });
                           setMsg(`Updated "${s.sectionKey}" live!`);
                           loadAll();
@@ -486,6 +555,12 @@ export default function AdminPanelPage() {
                     </button>
                     <button
                       onClick={async () => {
+                        if (previewMode) {
+                          const next = cmsSections.map((x) => (x.id === s.id ? { ...x, isPublished: !x.isPublished } : x));
+                          setCmsSections(next);
+                          syncStore('radds_cms_sections', next);
+                          return;
+                        }
                         await adminFetch(`/cms/admin/sections/${s.id}`, { method: 'PATCH', body: JSON.stringify({ isPublished: !s.isPublished }) });
                         loadAll();
                       }}
@@ -507,6 +582,13 @@ export default function AdminPanelPage() {
                     )}
                     <button
                       onClick={async () => {
+                        if (previewMode) {
+                          const next = cmsSections.filter((x) => x.id !== s.id);
+                          setCmsSections(next);
+                          syncStore('radds_cms_sections', next);
+                          setMsg('Section deleted from live website!');
+                          return;
+                        }
                         await adminFetch(`/cms/admin/sections/${s.id}`, { method: 'DELETE' });
                         loadAll();
                       }}
@@ -548,26 +630,53 @@ export default function AdminPanelPage() {
               />
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
               {mediaAssets.map((a) => (
-                <div key={a.id} className="bg-tfCard rounded-xl overflow-hidden border border-purple-500/25 p-2 space-y-1.5">
+                <div key={a.id} className="bg-tfCard rounded-xl overflow-hidden border border-purple-500/25 p-2.5 space-y-2">
                   {a.mediaType === 'VIDEO' ? (
-                    <video src={a.url} controls className="w-full h-32 object-cover rounded-lg" />
+                    <video src={a.url} controls className="w-full h-36 object-cover rounded-lg" />
                   ) : (
-                    <img src={a.url} alt={a.altText || a.title} className="w-full h-32 object-cover rounded-lg" />
+                    <img src={a.url} alt={a.altText || a.title} className="w-full h-36 object-cover rounded-lg" />
                   )}
                   <div className="text-xs font-bold truncate">{a.title}</div>
-                  <div className="text-[10px] text-[#B8B3CE] flex justify-between">
+                  <div className="text-[10px] text-[#B8B3CE] flex items-center justify-between gap-2">
                     <span>{a.sectionKey} ({a.aspectRatio})</span>
-                    <button
-                      onClick={async () => {
-                        await adminFetch(`/media/${a.id}`, { method: 'DELETE' });
-                        loadAll();
-                      }}
-                      className="text-red-400"
-                    >
-                      Delete
-                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={async () => {
+                          const newTitle = window.prompt('Edit Media Title:', a.title);
+                          if (!newTitle) return;
+                          if (previewMode) {
+                            const next = mediaAssets.map((x) => (x.id === a.id ? { ...x, title: newTitle } : x));
+                            setMediaAssets(next);
+                            syncStore('radds_media_assets', next);
+                            setMsg('Media updated!');
+                            return;
+                          }
+                          await adminFetch(`/media/${a.id}`, { method: 'PATCH', body: JSON.stringify({ title: newTitle }) });
+                          loadAll();
+                        }}
+                        className="text-tfBlue font-bold"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onClick={async () => {
+                          if (previewMode) {
+                            const next = mediaAssets.filter((x) => x.id !== a.id);
+                            setMediaAssets(next);
+                            syncStore('radds_media_assets', next);
+                            setMsg('Media deleted!');
+                            return;
+                          }
+                          await adminFetch(`/media/${a.id}`, { method: 'DELETE' });
+                          loadAll();
+                        }}
+                        className="text-red-400 font-bold"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -611,43 +720,206 @@ export default function AdminPanelPage() {
 
         {/* 7 & 8. REELS, PHOTOS & STORIES MANAGEMENT */}
         {(active === 'reels' || active === 'photos') && (
-          <div className="space-y-3">
-            {videos
-              .filter((v) => (active === 'photos' ? ['PHOTO', 'STORY'].includes(v.mediaType) : ['REEL', 'VIDEO'].includes(v.mediaType)))
-              .map((v) => (
-                <div key={v.id} className="bg-tfCard p-4 rounded-xl flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="font-bold text-sm">[{v.mediaType}] {v.title}</div>
-                    <div className="text-xs text-[#B8B3CE]">@{v.creator?.username} • Raw: {v.rawViews} • Verified: {v.verifiedViews} • Likes: {v.likesCount} • {v.moderationStatus}</div>
+          <div className="space-y-5">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const itemType = active === 'photos' ? (contentForm.mediaType === 'STORY' ? 'STORY' : 'PHOTO') : 'REEL';
+                if (previewMode) {
+                  const newItem = {
+                    id: `${itemType.toLowerCase()}-${Date.now()}`,
+                    title: contentForm.title,
+                    caption: contentForm.caption,
+                    mediaType: itemType,
+                    thumbnailUrl: contentForm.thumbnailUrl || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400',
+                    rawViews: 0,
+                    verifiedViews: 0,
+                    likesCount: 0,
+                    sharesCount: 0,
+                    moderationStatus: 'APPROVED',
+                    creator: { username: 'ticketfree_admin' },
+                  };
+                  const next = [newItem, ...videos];
+                  setVideos(next);
+                  syncStore('radds_videos', next);
+                  setContentForm({ title: '', caption: '', mediaType: itemType, thumbnailUrl: '' });
+                  setMsg(`${itemType} uploaded & synced to main website!`);
+                  return;
+                }
+                await adminFetch('/videos', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    title: contentForm.title,
+                    caption: contentForm.caption,
+                    mediaType: itemType,
+                    videoUrl: contentForm.thumbnailUrl || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400',
+                    thumbnailUrl: contentForm.thumbnailUrl || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400',
+                  }),
+                });
+                setContentForm({ title: '', caption: '', mediaType: itemType, thumbnailUrl: '' });
+                setMsg(`${itemType} uploaded & synced!`);
+                loadAll();
+              }}
+              className="bg-tfCard p-4 sm:p-5 rounded-2xl border border-purple-500/25 space-y-3 max-w-2xl"
+            >
+              <h3 className="font-bold text-sm flex items-center gap-2">
+                <Upload size={15} /> {active === 'photos' ? 'Upload New Photo or Story' : 'Upload New Reel'}
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input
+                  className="bg-tfSecondary p-2.5 rounded-xl text-xs"
+                  placeholder="Title"
+                  value={contentForm.title}
+                  onChange={(e) => setContentForm({ ...contentForm, title: e.target.value })}
+                  required
+                />
+                {active === 'photos' ? (
+                  <select
+                    className="bg-tfSecondary p-2.5 rounded-xl text-xs"
+                    value={contentForm.mediaType === 'STORY' ? 'STORY' : 'PHOTO'}
+                    onChange={(e) => setContentForm({ ...contentForm, mediaType: e.target.value })}
+                  >
+                    <option value="PHOTO">Photo</option>
+                    <option value="STORY">Story (24h)</option>
+                  </select>
+                ) : (
+                  <input
+                    className="bg-tfSecondary p-2.5 rounded-xl text-xs"
+                    placeholder="Caption / Hashtags"
+                    value={contentForm.caption}
+                    onChange={(e) => setContentForm({ ...contentForm, caption: e.target.value })}
+                  />
+                )}
+                <input
+                  className="bg-tfSecondary p-2.5 rounded-xl text-xs sm:col-span-2"
+                  placeholder="Image / Video Thumbnail URL"
+                  value={contentForm.thumbnailUrl}
+                  onChange={(e) => setContentForm({ ...contentForm, thumbnailUrl: e.target.value })}
+                />
+              </div>
+              {active === 'photos' && (
+                <input
+                  className="w-full bg-tfSecondary p-2.5 rounded-xl text-xs"
+                  placeholder="Caption"
+                  value={contentForm.caption}
+                  onChange={(e) => setContentForm({ ...contentForm, caption: e.target.value })}
+                />
+              )}
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  type="file"
+                  accept="image/*,video/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => setContentForm((prev) => ({ ...prev, thumbnailUrl: String(reader.result || ''), title: prev.title || file.name }));
+                    reader.readAsDataURL(file);
+                  }}
+                  className="text-xs text-[#B8B3CE]"
+                />
+                <button type="submit" className="px-4 py-2 rounded-xl bg-gradient-to-r from-tfPurple to-tfPink text-xs font-bold">
+                  Upload &amp; Publish
+                </button>
+              </div>
+            </form>
+
+            {(() => {
+              const filtered = videos.filter((v) =>
+                active === 'photos' ? ['PHOTO', 'STORY'].includes(v.mediaType) : ['REEL', 'VIDEO'].includes(v.mediaType),
+              );
+              if (filtered.length === 0) {
+                return (
+                  <div className="bg-tfCard p-5 rounded-2xl border border-purple-500/20 text-xs text-[#B8B3CE]">
+                    No items found in this section yet. Use the form above to upload new content.
                   </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={async () => {
-                        const caption = window.prompt('Edit Caption:', v.caption);
-                        if (caption !== null) {
-                          await adminFetch(`/admin/videos/${v.id}`, { method: 'PATCH', body: JSON.stringify({ caption }) });
-                          loadAll();
-                        }
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-tfBlue/20 text-tfBlue text-xs font-bold"
-                    >
-                      Edit Caption
-                    </button>
-                    <button
-                      onClick={async () => {
-                        await adminFetch(`/admin/videos/${v.id}/moderation`, {
-                          method: 'PATCH',
-                          body: JSON.stringify({ moderationStatus: v.moderationStatus === 'APPROVED' ? 'REMOVED' : 'APPROVED', reason: 'Moderation' }),
-                        });
-                        loadAll();
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-tfPink/20 text-tfPink text-xs font-bold"
-                    >
-                      {v.moderationStatus === 'APPROVED' ? 'Takedown' : 'Approve'}
-                    </button>
-                  </div>
+                );
+              }
+              return (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                  {filtered.map((v) => (
+                    <div key={v.id} className="bg-tfCard rounded-2xl border border-purple-500/25 overflow-hidden flex flex-col">
+                      {v.thumbnailUrl && (
+                        <img src={v.thumbnailUrl} alt={v.title} className="w-full h-40 object-cover" />
+                      )}
+                      <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-tfPurple/30 text-tfPink">{v.mediaType}</span>
+                            <span className={`text-[10px] font-bold ${v.moderationStatus === 'APPROVED' ? 'text-emerald-400' : 'text-amber-400'}`}>
+                              {v.moderationStatus}
+                            </span>
+                          </div>
+                          <div className="font-bold text-sm">{v.title}</div>
+                          {v.caption && <div className="text-xs text-[#B8B3CE] mt-0.5">{v.caption}</div>}
+                          <div className="text-[11px] text-[#B8B3CE] mt-2">
+                            @{v.creator?.username || 'creator'} • Views: {v.rawViews ?? 0} • Likes: {v.likesCount ?? 0}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            onClick={async () => {
+                              const nextCaption = window.prompt('Edit Title / Caption:', v.caption || v.title);
+                              if (nextCaption === null) return;
+                              if (previewMode) {
+                                const next = videos.map((x) => (x.id === v.id ? { ...x, caption: nextCaption } : x));
+                                setVideos(next);
+                                syncStore('radds_videos', next);
+                                setMsg('Updated & synced!');
+                                return;
+                              }
+                              await adminFetch(`/admin/videos/${v.id}`, { method: 'PATCH', body: JSON.stringify({ caption: nextCaption }) });
+                              loadAll();
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-tfBlue/20 text-tfBlue text-xs font-bold"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            onClick={async () => {
+                              const nextStatus = v.moderationStatus === 'APPROVED' ? 'REMOVED' : 'APPROVED';
+                              if (previewMode) {
+                                const next = videos.map((x) => (x.id === v.id ? { ...x, moderationStatus: nextStatus } : x));
+                                setVideos(next);
+                                syncStore('radds_videos', next);
+                                return;
+                              }
+                              await adminFetch(`/admin/videos/${v.id}/moderation`, {
+                                method: 'PATCH',
+                                body: JSON.stringify({ moderationStatus: nextStatus, reason: 'Moderation' }),
+                              });
+                              loadAll();
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-tfPink/20 text-tfPink text-xs font-bold"
+                          >
+                            {v.moderationStatus === 'APPROVED' ? 'Takedown' : 'Approve'}
+                          </button>
+                          <button
+                            onClick={async () => {
+                              if (previewMode) {
+                                const next = videos.filter((x) => x.id !== v.id);
+                                setVideos(next);
+                                syncStore('radds_videos', next);
+                                setMsg('Deleted & synced!');
+                                return;
+                              }
+                              await adminFetch(`/admin/videos/${v.id}/moderation`, {
+                                method: 'PATCH',
+                                body: JSON.stringify({ moderationStatus: 'REMOVED', reason: 'Deleted by admin' }),
+                              });
+                              loadAll();
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-300 text-xs font-bold"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              );
+            })()}
           </div>
         )}
 

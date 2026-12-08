@@ -208,18 +208,42 @@ export default function RAddsApp() {
   // Live Database Synchronization (CMS Sections from Admin Panel)
   const [cmsSections, setCmsSections] = useState<Record<string, any>>({});
   useEffect(() => {
+    const applyItems = (items: any[]) => {
+      const map: Record<string, any> = {};
+      for (const sec of items) {
+        if (sec?.isPublished !== false && sec?.sectionKey) map[sec.sectionKey] = sec;
+      }
+      setCmsSections(map);
+    };
+
+    try {
+      const localRaw = localStorage.getItem('radds_cms_sections');
+      if (localRaw) {
+        const parsed = JSON.parse(localRaw);
+        if (Array.isArray(parsed)) applyItems(parsed);
+      }
+    } catch {}
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'radds_cms_sections' && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (Array.isArray(parsed)) applyItems(parsed);
+        } catch {}
+      }
+    };
+    window.addEventListener('storage', onStorage);
+
     const apiBase = process.env.NEXT_PUBLIC_API_URL;
-    if (!apiBase) return;
-    fetch(`${apiBase}/cms/sections`, { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.items) {
-          const map: Record<string, any> = {};
-          for (const sec of data.items) map[sec.sectionKey] = sec;
-          setCmsSections(map);
-        }
-      })
-      .catch(() => {});
+    if (apiBase) {
+      fetch(`${apiBase}/cms/sections`, { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.items) applyItems(data.items);
+        })
+        .catch(() => {});
+    }
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   // Auto-advance from Splash (image copy.png) to Login/Sign Up (image copy 2.png) after 2.2s
