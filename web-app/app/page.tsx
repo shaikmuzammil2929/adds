@@ -205,6 +205,23 @@ export default function RAddsApp() {
     { id: "n4", title: "Challenge Reward", desc: "#DanceOffChallenge reached 1,250 participants", time: "1h ago", unread: false },
   ]);
 
+  // Live Database Synchronization (CMS Sections from Admin Panel)
+  const [cmsSections, setCmsSections] = useState<Record<string, any>>({});
+  useEffect(() => {
+    const apiBase = process.env.NEXT_PUBLIC_API_URL;
+    if (!apiBase) return;
+    fetch(`${apiBase}/cms/sections`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.items) {
+          const map: Record<string, any> = {};
+          for (const sec of data.items) map[sec.sectionKey] = sec;
+          setCmsSections(map);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   // Auto-advance from Splash (image copy.png) to Login/Sign Up (image copy 2.png) after 2.2s
   useEffect(() => {
     if (screen !== "splash") return;
@@ -550,18 +567,17 @@ export default function RAddsApp() {
               <div className="flex items-center gap-2">
                 <Zap className="w-5 h-5 text-pink-400" />
                 <div className="leading-tight">
-                  <div className="text-xs sm:text-sm font-extrabold">Live</div>
-                  <div className="text-xs sm:text-sm font-extrabold">Activity</div>
-                </div>
+                <div className="text-xs sm:text-sm font-extrabold">{cmsSections.live_activity?.title || "Live Activity"}</div>
+              </div>
               </div>
               <div className="h-8 w-px bg-white/15" />
               <div className="leading-tight">
-                <div className="text-xs sm:text-sm font-extrabold text-emerald-400">+2921 views</div>
+                <div className="text-xs sm:text-sm font-extrabold text-emerald-400">{cmsSections.live_activity?.subtitle || "+2921 views"}</div>
                 <div className="text-[11px] text-purple-200/80">today</div>
               </div>
               <div className="h-8 w-px bg-white/15" />
               <div className="leading-tight">
-                <div className="text-xs sm:text-sm font-extrabold text-amber-400">₹265</div>
+                <div className="text-xs sm:text-sm font-extrabold text-amber-400">{cmsSections.live_activity?.description || "₹265"}</div>
                 <div className="text-[11px] text-purple-200/80">earned</div>
               </div>
             </div>
@@ -579,13 +595,13 @@ export default function RAddsApp() {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-base sm:text-lg font-extrabold flex items-center gap-1.5">
-                  <Flame className="w-5 h-5 text-amber-400" /> Trending Challenges
+                  <Flame className="w-5 h-5 text-amber-400" /> {cmsSections.trending_challenges?.title || "Trending Challenges"}
                 </h2>
                 <button
                   onClick={() => setScreen("explore")}
                   className="px-3.5 py-1 rounded-full bg-gradient-to-r from-[#EC4899] to-[#A855F7] text-xs font-bold"
                 >
-                  View All →
+                  {cmsSections.trending_challenges?.buttonText || "View All →"}
                 </button>
               </div>
 

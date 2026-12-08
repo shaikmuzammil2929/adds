@@ -23,6 +23,8 @@ import adminRoutes from './routes/admin';
 import adsRoutes from './routes/ads';
 import monetizationRoutes from './routes/monetization';
 import shopRoutes from './routes/shop';
+import cmsRoutes from './routes/cms';
+import mediaRoutes from './routes/media';
 
 export function createApp() {
   const app = express();
@@ -87,6 +89,8 @@ export function createApp() {
   app.use('/api/v1/ads', adsRoutes);
   app.use('/api/v1/monetization', monetizationRoutes);
   app.use('/api/v1/shop', shopRoutes);
+  app.use('/api/v1/cms', cmsRoutes);
+  app.use('/api/v1/media', mediaRoutes);
 
   return app;
 }

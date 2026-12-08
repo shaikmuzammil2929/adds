@@ -2,30 +2,35 @@
 
 import React, { useEffect, useState } from 'react';
 import {
-  LayoutDashboard, Users, Sparkles, Building2, Video, Megaphone, Trophy,
-  Clapperboard, Store, Coins, Share2, Wallet, Layers, Bell, Tags, FileBarChart2,
-  Settings, LogOut, Search, Download,
+  LayoutDashboard, Globe, FileEdit, Layers, Image as ImageIcon, Users, Film,
+  Sparkles, Radio, Megaphone, Trophy, BarChart3, Wallet, ArrowDownCircle,
+  CreditCard, FileBarChart2, FileSpreadsheet, ShieldCheck, Plug, Settings,
+  History, LogOut, Search, Download, Menu, X, Upload, Trash2, Eye, RotateCcw,
 } from 'lucide-react';
 import { adminFetch, API_URL } from '../lib/api';
 
 const MODULES = [
-  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { key: 'dashboard', label: 'Dashboard (20 KPIs)', icon: LayoutDashboard },
+  { key: 'overview', label: 'Website Overview', icon: Globe },
+  { key: 'cms', label: 'Website Content (CMS)', icon: FileEdit },
+  { key: 'sections', label: 'Section Management', icon: Layers },
+  { key: 'media', label: 'Media Library (S3)', icon: ImageIcon },
   { key: 'users', label: 'User Management', icon: Users },
-  { key: 'creators', label: 'Creator Management', icon: Sparkles },
-  { key: 'businesses', label: 'Business Management', icon: Building2 },
-  { key: 'videos', label: 'Video & Moderation', icon: Video },
-  { key: 'campaigns', label: 'Campaign Management', icon: Megaphone },
-  { key: 'earn', label: 'Earn Tab Management', icon: Trophy },
-  { key: 'advertising', label: 'Business Advertising', icon: Clapperboard },
-  { key: 'local', label: 'Local Marketplace', icon: Store },
-  { key: 'coins', label: 'Coin Management', icon: Coins },
-  { key: 'referrals', label: 'Referral Management', icon: Share2 },
-  { key: 'finance', label: 'Wallet & Finance', icon: Wallet },
-  { key: 'ecosystem', label: 'Creator Ecosystem', icon: Layers },
-  { key: 'notifications', label: 'Notifications', icon: Bell },
-  { key: 'taxonomy', label: 'Content Taxonomy', icon: Tags },
-  { key: 'reports', label: 'Reports & Analytics', icon: FileBarChart2 },
-  { key: 'settings', label: 'Settings & Audit Logs', icon: Settings },
+  { key: 'reels', label: 'Reels Management', icon: Film },
+  { key: 'photos', label: 'Photos & Stories', icon: Sparkles },
+  { key: 'live', label: 'Live Streaming', icon: Radio },
+  { key: 'ads', label: 'Advertisement Management', icon: Megaphone },
+  { key: 'creators', label: 'Creator & Monetization', icon: Trophy },
+  { key: 'revenue', label: 'Revenue Analytics', icon: BarChart3 },
+  { key: 'earnings', label: 'Earnings & Coins', icon: Wallet },
+  { key: 'withdrawals', label: 'Withdrawals', icon: ArrowDownCircle },
+  { key: 'payments', label: 'Payments (Razorpay)', icon: CreditCard },
+  { key: 'reports', label: 'Reports', icon: FileBarChart2 },
+  { key: 'csv', label: 'CSV Import / Export', icon: FileSpreadsheet },
+  { key: 'admins', label: 'Admin Roles & RBAC', icon: ShieldCheck },
+  { key: 'integrations', label: 'Integrations (AWS/RZP)', icon: Plug },
+  { key: 'settings', label: 'Settings & Flags', icon: Settings },
+  { key: 'audit', label: 'Audit Logs', icon: History },
 ] as const;
 
 type ModuleKey = (typeof MODULES)[number]['key'];
@@ -36,26 +41,29 @@ export default function AdminPanelPage() {
   const [password, setPassword] = useState('TicketFree@2026');
   const [authError, setAuthError] = useState('');
   const [active, setActive] = useState<ModuleKey>('dashboard');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [msg, setMsg] = useState('');
 
   const [dash, setDash] = useState<any>(null);
+  const [cmsSections, setCmsSections] = useState<any[]>([]);
+  const [mediaAssets, setMediaAssets] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
-  const [businesses, setBusinesses] = useState<any[]>([]);
   const [videos, setVideos] = useState<any[]>([]);
-  const [modCases, setModCases] = useState<any[]>([]);
+  const [liveSessions, setLiveSessions] = useState<any[]>([]);
+  const [ads, setAds] = useState<any[]>([]);
   const [campaigns, setCampaigns] = useState<any[]>([]);
-  const [challenges, setChallenges] = useState<any[]>([]);
-  const [advertising, setAdvertising] = useState<any>({ managedRequests: [], aiJobs: [] });
-  const [localListings, setLocalListings] = useState<any[]>([]);
+  const [monetization, setMonetization] = useState<any>({ config: {}, statements: [] });
   const [coinsData, setCoinsData] = useState<any>(null);
-  const [referrals, setReferrals] = useState<any[]>([]);
-  const [finance, setFinance] = useState<any>({ payouts: [], payments: [] });
-  const [ecosystem, setEcosystem] = useState<any[]>([]);
+  const [finance, setFinance] = useState<any>({ payouts: [], payments: [], walletEntries: [] });
   const [settingsData, setSettingsData] = useState<any>({ settings: [], flags: [], auditLogs: [] });
 
-  const [newChallenge, setNewChallenge] = useState({ title: '', rewardAmount: '5000', verifiedViewTarget: '50000', winnerSlots: '5' });
-  const [broadcast, setBroadcast] = useState({ title: '', body: '', targetRole: 'ALL' });
+  // Forms
+  const [cmsForm, setCmsForm] = useState({ sectionKey: '', title: '', subtitle: '', description: '', buttonText: '', buttonUrl: '', imageUrl: '' });
+  const [mediaForm, setMediaForm] = useState({ title: '', mediaType: 'IMAGE', sectionKey: 'hero', aspectRatio: '16:9', url: '' });
+  const [adForm, setAdForm] = useState({ title: '', description: '', mediaType: 'IMAGE', mediaUrl: '', destinationUrl: 'https://adds-pxua.vercel.app', placement: 'CREATOR_HUB_BAR', budgetInr: '5000' });
+  const [csvImportText, setCsvImportText] = useState('sectionKey,title,description\npromo_banner,Festival Offer,Flat 20% OFF');
+  const [csvPreview, setCsvPreview] = useState<any>(null);
 
   useEffect(() => {
     const saved = localStorage.getItem('tf_admin_token');
@@ -64,35 +72,31 @@ export default function AdminPanelPage() {
 
   const loadAll = async () => {
     try {
-      const [d, u, b, v, m, c, ch, ad, loc, co, ref, fin, eco, st] = await Promise.all([
+      const [d, cms, med, u, v, ls, adRes, camp, mon, co, fin, st] = await Promise.all([
         adminFetch('/admin/dashboard'),
+        adminFetch('/cms/admin/sections'),
+        adminFetch('/media'),
         adminFetch(`/admin/users?q=${encodeURIComponent(search)}`),
-        adminFetch('/admin/businesses'),
         adminFetch('/admin/videos'),
-        adminFetch('/admin/moderation'),
+        adminFetch('/admin/live-sessions'),
+        adminFetch('/admin/ads'),
         adminFetch('/admin/campaigns'),
-        adminFetch('/admin/challenges'),
-        adminFetch('/admin/advertising'),
-        adminFetch('/admin/local-listings'),
+        adminFetch('/admin/monetization'),
         adminFetch('/admin/coins'),
-        adminFetch('/admin/referrals'),
         adminFetch('/admin/finance'),
-        adminFetch('/admin/ecosystem'),
         adminFetch('/admin/settings'),
       ]);
       setDash(d);
+      setCmsSections(cms.items || []);
+      setMediaAssets(med.items || []);
       setUsers(u.items || []);
-      setBusinesses(b.items || []);
       setVideos(v.items || []);
-      setModCases(m.items || []);
-      setCampaigns(c.items || []);
-      setChallenges(ch.items || []);
-      setAdvertising(ad);
-      setLocalListings(loc.items || []);
+      setLiveSessions(ls.items || []);
+      setAds(adRes.items || []);
+      setCampaigns(camp.items || []);
+      setMonetization(mon);
       setCoinsData(co);
-      setReferrals(ref.items || []);
       setFinance(fin);
-      setEcosystem(eco.items || []);
       setSettingsData(st);
     } catch (err: any) {
       setMsg(err.message);
@@ -121,20 +125,60 @@ export default function AdminPanelPage() {
     }
   };
 
+  const handleS3FileUpload = async (file: File) => {
+    try {
+      setMsg('Initializing secure S3 upload...');
+      const init = await adminFetch('/media/upload-init', {
+        method: 'POST',
+        body: JSON.stringify({ filename: file.name, contentType: file.type || 'image/png', folder: mediaForm.sectionKey }),
+      });
+
+      let finalUrl = init.playbackUrl;
+      if (init.mode === 'S3_PRESIGNED') {
+        const putRes = await fetch(init.uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+        if (!putRes.ok) throw new Error('S3 upload failed (check CORS or bucket policy).');
+      } else {
+        const fd = new FormData();
+        fd.append('file', file);
+        const upRes = await fetch(`${API_URL.replace('/api/v1', '')}${init.uploadUrl}`, { method: 'POST', body: fd });
+        const upData = await upRes.json();
+        finalUrl = `${API_URL.replace('/api/v1', '')}${upData.url}`;
+      }
+
+      await adminFetch('/media', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: mediaForm.title || file.name,
+          mediaType: file.type.startsWith('video') ? 'VIDEO' : 'IMAGE',
+          sectionKey: mediaForm.sectionKey,
+          aspectRatio: mediaForm.aspectRatio,
+          fileSizeBytes: file.size,
+          storageProvider: init.storageProvider,
+          storageKey: init.storageKey,
+          url: finalUrl,
+        }),
+      });
+      setMsg(`Uploaded to ${init.storageProvider} and synced to Media Library!`);
+      loadAll();
+    } catch (err: any) {
+      setMsg(err.message);
+    }
+  };
+
   if (!token) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-tfBg via-[#140B34] to-tfBg">
         <form onSubmit={handleLogin} className="w-full max-w-md bg-tfCard border border-purple-500/30 rounded-2xl p-8 space-y-5 shadow-2xl">
           <div className="flex items-center gap-3">
-            <img src="./logo.png" alt="TicketFree" className="w-12 h-12 rounded-xl" />
+            <img src="./logo.png" alt="R ADDS" className="w-12 h-12 rounded-xl object-cover" />
             <div>
-              <h1 className="text-xl font-extrabold">TICKETFREE ADMIN</h1>
-              <p className="text-xs text-[#B8B3CE]">Platform Operations & Governance</p>
+              <h1 className="text-xl font-extrabold">R ADDS ADMIN</h1>
+              <p className="text-xs text-[#B8B3CE]">Enterprise Control &amp; Live Website CMS</p>
             </div>
           </div>
           {authError && <div className="p-3 rounded-lg bg-red-500/20 text-xs text-red-200">{authError}</div>}
-          <input className="w-full bg-tfSecondary border border-purple-500/30 rounded-xl px-4 py-3 text-sm" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <input type="password" className="w-full bg-tfSecondary border border-purple-500/30 rounded-xl px-4 py-3 text-sm" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <input className="w-full bg-tfSecondary border border-purple-500/30 rounded-xl px-4 py-3 text-sm" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Admin Email" />
+          <input type="password" className="w-full bg-tfSecondary border border-purple-500/30 rounded-xl px-4 py-3 text-sm" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" />
           <button type="submit" className="w-full py-3 rounded-xl font-bold bg-gradient-to-r from-tfPurple to-tfPink">
             Sign In to Admin Panel
           </button>
@@ -144,56 +188,107 @@ export default function AdminPanelPage() {
   }
 
   const m = dash?.metrics || {};
+  const kpiCards: { label: string; val: any; target: ModuleKey }[] = [
+    { label: 'Total Users', val: m.totalUsers, target: 'users' },
+    { label: 'Active Users', val: m.activeUsers, target: 'users' },
+    { label: 'Total Reels', val: m.totalReels, target: 'reels' },
+    { label: 'Total Photos', val: m.totalPhotos, target: 'photos' },
+    { label: 'Total Stories', val: m.totalStories, target: 'photos' },
+    { label: 'Live Sessions', val: m.totalLiveSessions, target: 'live' },
+    { label: 'Total Video Views', val: (m.totalVideoViews || 0).toLocaleString(), target: 'reels' },
+    { label: 'Total Watch Hours', val: m.totalWatchHours, target: 'creators' },
+    { label: 'Total Followers', val: m.totalFollowers, target: 'users' },
+    { label: 'Total Likes', val: (m.totalLikes || 0).toLocaleString(), target: 'reels' },
+    { label: 'Total Comments', val: m.totalComments, target: 'reels' },
+    { label: 'Total Shares', val: (m.totalShares || 0).toLocaleString(), target: 'reels' },
+    { label: 'Total Ads', val: m.totalAds, target: 'ads' },
+    { label: 'Ad Impressions', val: (m.totalAdImpressions || 0).toLocaleString(), target: 'ads' },
+    { label: 'Ad Clicks', val: m.totalAdClicks, target: 'ads' },
+    { label: 'Platform Revenue', val: `₹${(m.campaignRevenueInr || 0).toLocaleString()}`, target: 'revenue' },
+    { label: 'Creator Earnings', val: `₹${(m.totalCreatorEarningsInr || 0).toLocaleString()}`, target: 'earnings' },
+    { label: 'Total Withdrawals', val: `₹${(m.totalWithdrawalsInr || 0).toLocaleString()}`, target: 'withdrawals' },
+    { label: 'Pending Payouts', val: m.payoutRequestsPending, target: 'withdrawals' },
+    { label: 'Net Revenue', val: `₹${(m.netPlatformRevenueInr || 0).toLocaleString()}`, target: 'revenue' },
+  ];
 
-  return (
-    <div className="min-h-screen flex bg-tfBg">
-      {/* Collapsible-style Sidebar with all 17 Modules */}
-      <aside className="w-64 bg-tfSecondary border-r border-purple-500/20 p-3 flex flex-col">
-        <div className="flex items-center gap-2.5 p-2 mb-3 border-b border-purple-500/20">
-          <img src="./logo.png" alt="TicketFree" className="w-9 h-9 rounded-lg" />
+  const SidebarContent = () => (
+    <>
+      <div className="flex items-center justify-between p-2 mb-3 border-b border-purple-500/20">
+        <div className="flex items-center gap-2.5">
+          <img src="./logo.png" alt="R ADDS" className="w-9 h-9 rounded-lg object-cover" />
           <div>
-            <div className="font-extrabold text-sm">TICKETFREE</div>
+            <div className="font-extrabold text-sm">R ADDS</div>
             <div className="text-[11px] text-tfPink font-semibold">Admin Control</div>
           </div>
         </div>
-        <nav className="flex-1 space-y-0.5 overflow-y-auto">
-          {MODULES.map((mod) => {
-            const Icon = mod.icon;
-            return (
-              <button
-                key={mod.key}
-                onClick={() => setActive(mod.key)}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${
-                  active === mod.key ? 'bg-tfPurple text-white' : 'text-[#B8B3CE] hover:bg-tfCard'
-                }`}
-              >
-                <Icon size={15} />
-                {mod.label}
-              </button>
-            );
-          })}
-        </nav>
-        <button
-          onClick={() => {
-            localStorage.removeItem('tf_admin_token');
-            setToken(null);
-          }}
-          className="mt-2 flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:bg-red-500/10 rounded-xl"
-        >
-          <LogOut size={15} /> Logout
+        <button className="md:hidden p-1" onClick={() => setMobileMenuOpen(false)}>
+          <X size={18} />
         </button>
+      </div>
+      <nav className="flex-1 space-y-0.5 overflow-y-auto">
+        {MODULES.map((mod) => {
+          const Icon = mod.icon;
+          return (
+            <button
+              key={mod.key}
+              onClick={() => {
+                setActive(mod.key);
+                setMobileMenuOpen(false);
+              }}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${
+                active === mod.key ? 'bg-tfPurple text-white' : 'text-[#B8B3CE] hover:bg-tfCard'
+              }`}
+            >
+              <Icon size={15} />
+              {mod.label}
+            </button>
+          );
+        })}
+      </nav>
+      <button
+        onClick={() => {
+          localStorage.removeItem('tf_admin_token');
+          setToken(null);
+        }}
+        className="mt-2 flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:bg-red-500/10 rounded-xl"
+      >
+        <LogOut size={15} /> Logout
+      </button>
+    </>
+  );
+
+  return (
+    <div className="min-h-screen flex bg-tfBg text-white">
+      {/* Desktop Sidebar */}
+      <aside className="hidden md:flex w-64 bg-tfSecondary border-r border-purple-500/20 p-3 flex-col shrink-0">
+        <SidebarContent />
       </aside>
 
+      {/* Mobile Drawer */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 bg-black/70 md:hidden flex">
+          <aside className="w-68 bg-tfSecondary p-3 flex flex-col h-full">
+            <SidebarContent />
+          </aside>
+          <div className="flex-1" onClick={() => setMobileMenuOpen(false)} />
+        </div>
+      )}
+
       {/* Main */}
-      <main className="flex-1 p-6 overflow-y-auto">
-        <header className="flex flex-wrap items-center justify-between gap-4 mb-6 pb-4 border-b border-purple-500/20">
-          <h2 className="text-xl font-extrabold">{MODULES.find((x) => x.key === active)?.label}</h2>
+      <main className="flex-1 p-4 md:p-6 overflow-y-auto min-w-0">
+        <header className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-purple-500/20">
+          <div className="flex items-center gap-3">
+            <button className="md:hidden p-2 rounded-xl bg-tfCard" onClick={() => setMobileMenuOpen(true)}>
+              <Menu size={18} />
+            </button>
+            <h2 className="text-lg md:text-xl font-extrabold">{MODULES.find((x) => x.key === active)?.label}</h2>
+          </div>
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2 bg-tfCard px-3 py-2 rounded-xl border border-purple-500/25">
-              <Search size={15} className="text-[#B8B3CE]" />
+              <Search size={14} className="text-[#B8B3CE]" />
               <input
-                className="bg-transparent text-xs outline-none w-48"
-                placeholder="Global search..."
+                className="bg-transparent text-xs outline-none w-36 md:w-48"
+                placeholder="Search..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && loadAll()}
@@ -203,72 +298,229 @@ export default function AdminPanelPage() {
           </div>
         </header>
 
+        {/* 1. DASHBOARD (20 Clickable KPI Cards) */}
         {active === 'dashboard' && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {[
-                ['Total Users', m.totalUsers],
-                ['Verified Businesses', m.verifiedBusinesses],
-                ['Pending Businesses', m.pendingBusinesses],
-                ['Total Videos', m.totalVideos],
-                ['Active Campaigns', m.activeCampaigns],
-                ['Campaign Revenue', `₹${(m.campaignRevenueInr || 0).toLocaleString()}`],
-                ['Pending Payouts', m.payoutRequestsPending],
-                ['Open Moderation', m.openModerationCases],
-                ['Local Listings', m.localListings],
-                ['Approved Coins', m.approvedCoinsLiabilityCount],
-                ['Reward Reserve', `₹${(m.rewardReserveInr || 0).toLocaleString()}`],
-              ].map(([label, val]) => (
-                <div key={String(label)} className="bg-tfCard p-4 rounded-2xl border border-purple-500/25">
-                  <div className="text-xs text-[#B8B3CE]">{label}</div>
-                  <div className="text-2xl font-black mt-1">{val ?? 0}</div>
-                </div>
-              ))}
-            </div>
-            <div className="bg-tfCard p-5 rounded-2xl border border-purple-500/25">
-              <h3 className="font-bold mb-3 text-sm">External Integration Adapters Status</h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {(dash?.providers || []).map((p: any) => (
-                  <div key={p.name} className="bg-tfSecondary p-3 rounded-xl text-xs">
-                    <div className="font-bold">{p.name}</div>
-                    <div className={p.configured ? 'text-emerald-400' : 'text-amber-400'}>
-                      {p.configured ? `CONFIGURED (${p.provider})` : `UNCONFIGURED (${p.provider})`}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3">
+            {kpiCards.map((c) => (
+              <button
+                key={c.label}
+                onClick={() => setActive(c.target)}
+                className="bg-tfCard hover:border-tfPink/50 p-4 rounded-2xl border border-purple-500/25 text-left transition"
+              >
+                <div className="text-[11px] text-[#B8B3CE]">{c.label}</div>
+                <div className="text-xl font-black mt-1">{c.val ?? 0}</div>
+              </button>
+            ))}
           </div>
         )}
 
-        {(active === 'users' || active === 'creators') && (
-          <div className="space-y-2">
-            {users
-              .filter((u) => (active === 'creators' ? ['CREATOR', 'INFLUENCER'].includes(u.role) : true))
-              .map((u) => (
-                <div key={u.id} className="bg-tfCard p-4 rounded-xl border border-purple-500/20 flex items-center justify-between">
+        {/* 2, 3, 4. WEBSITE OVERVIEW, CMS & SECTION MANAGEMENT (Live Sync!) */}
+        {(active === 'overview' || active === 'cms' || active === 'sections') && (
+          <div className="space-y-6">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await adminFetch('/cms/admin/sections', { method: 'POST', body: JSON.stringify(cmsForm) });
+                setCmsForm({ sectionKey: '', title: '', subtitle: '', description: '', buttonText: '', buttonUrl: '', imageUrl: '' });
+                setMsg('Section published to live website!');
+                loadAll();
+              }}
+              className="bg-tfCard p-5 rounded-2xl border border-purple-500/25 space-y-3 max-w-2xl"
+            >
+              <h3 className="font-bold text-sm">Add / Publish Live Website Section</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input className="bg-tfSecondary p-2.5 rounded-xl text-xs" placeholder="Section Key (e.g. hero, promo_bar)" value={cmsForm.sectionKey} onChange={(e) => setCmsForm({ ...cmsForm, sectionKey: e.target.value })} required />
+                <input className="bg-tfSecondary p-2.5 rounded-xl text-xs" placeholder="Heading / Title" value={cmsForm.title} onChange={(e) => setCmsForm({ ...cmsForm, title: e.target.value })} required />
+                <input className="bg-tfSecondary p-2.5 rounded-xl text-xs" placeholder="Subtitle" value={cmsForm.subtitle} onChange={(e) => setCmsForm({ ...cmsForm, subtitle: e.target.value })} />
+                <input className="bg-tfSecondary p-2.5 rounded-xl text-xs" placeholder="Image URL" value={cmsForm.imageUrl} onChange={(e) => setCmsForm({ ...cmsForm, imageUrl: e.target.value })} />
+                <input className="bg-tfSecondary p-2.5 rounded-xl text-xs" placeholder="Button Text" value={cmsForm.buttonText} onChange={(e) => setCmsForm({ ...cmsForm, buttonText: e.target.value })} />
+                <input className="bg-tfSecondary p-2.5 rounded-xl text-xs" placeholder="Button URL" value={cmsForm.buttonUrl} onChange={(e) => setCmsForm({ ...cmsForm, buttonUrl: e.target.value })} />
+              </div>
+              <textarea className="w-full bg-tfSecondary p-2.5 rounded-xl text-xs" placeholder="Description" value={cmsForm.description} onChange={(e) => setCmsForm({ ...cmsForm, description: e.target.value })} />
+              <button className="px-5 py-2 rounded-xl bg-tfPurple font-bold text-xs">Save &amp; Publish to Website</button>
+            </form>
+
+            <div className="space-y-3">
+              {cmsSections.map((s) => (
+                <div key={s.id} className="bg-tfCard p-4 rounded-2xl border border-purple-500/25 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div className="font-bold text-sm">@{u.username} • {u.displayName} {u.isVerified && '✓'}</div>
-                    <div className="text-xs text-[#B8B3CE]">{u.role} • {u.status} • {u.email || u.phone}</div>
+                    <div className="font-bold text-sm">[{s.sectionKey}] {s.title} <span className="text-[11px] text-tfPink">v{s.version}</span></div>
+                    <div className="text-xs text-[#B8B3CE]">{s.subtitle} — {s.description}</div>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <button
                       onClick={async () => {
-                        await adminFetch(`/admin/users/${u.id}/status`, { method: 'PATCH', body: JSON.stringify({ isVerified: !u.isVerified, reason: 'Admin toggle' }) });
-                        loadAll();
+                        const newTitle = window.prompt('Update Heading / Title:', s.title);
+                        if (newTitle) {
+                          await adminFetch(`/cms/admin/sections/${s.id}`, { method: 'PATCH', body: JSON.stringify({ title: newTitle }) });
+                          setMsg(`Updated "${s.sectionKey}" live!`);
+                          loadAll();
+                        }
                       }}
                       className="px-3 py-1.5 rounded-lg bg-tfBlue/20 text-tfBlue text-xs font-bold"
                     >
-                      {u.isVerified ? 'Unverify' : 'Verify'}
+                      Edit Text
                     </button>
                     <button
                       onClick={async () => {
-                        await adminFetch(`/admin/users/${u.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE', reason: 'Admin action' }) });
+                        await adminFetch(`/cms/admin/sections/${s.id}`, { method: 'PATCH', body: JSON.stringify({ isPublished: !s.isPublished }) });
+                        loadAll();
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold"
+                    >
+                      {s.isPublished ? 'Published' : 'Unpublished'}
+                    </button>
+                    {s.versions?.[1] && (
+                      <button
+                        onClick={async () => {
+                          await adminFetch(`/cms/admin/sections/${s.id}/restore/${s.versions[1].id}`, { method: 'POST' });
+                          setMsg('Restored previous version!');
+                          loadAll();
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-bold flex items-center gap-1"
+                      >
+                        <RotateCcw size={12} /> Restore
+                      </button>
+                    )}
+                    <button
+                      onClick={async () => {
+                        await adminFetch(`/cms/admin/sections/${s.id}`, { method: 'DELETE' });
                         loadAll();
                       }}
                       className="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-300 text-xs font-bold"
                     >
-                      {u.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 5. MEDIA LIBRARY (AWS S3 Presigned Upload + Metadata) */}
+        {active === 'media' && (
+          <div className="space-y-5">
+            <div className="bg-tfCard p-5 rounded-2xl border border-purple-500/25 space-y-3 max-w-2xl">
+              <h3 className="font-bold text-sm flex items-center gap-2"><Upload size={15} /> Upload Image or Video to AWS S3 (reeladds)</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input className="bg-tfSecondary p-2.5 rounded-xl text-xs" placeholder="Title / Alt Text" value={mediaForm.title} onChange={(e) => setMediaForm({ ...mediaForm, title: e.target.value })} />
+                <select className="bg-tfSecondary p-2.5 rounded-xl text-xs" value={mediaForm.sectionKey} onChange={(e) => setMediaForm({ ...mediaForm, sectionKey: e.target.value })}>
+                  <option value="hero">Hero Banner (16:9)</option>
+                  <option value="reels">Reels (9:16)</option>
+                  <option value="avatar">Profile Avatar (1:1)</option>
+                  <option value="ads">Advertisement</option>
+                </select>
+                <select className="bg-tfSecondary p-2.5 rounded-xl text-xs" value={mediaForm.aspectRatio} onChange={(e) => setMediaForm({ ...mediaForm, aspectRatio: e.target.value })}>
+                  <option value="9:16">9:16 Vertical</option>
+                  <option value="16:9">16:9 Banner</option>
+                  <option value="1:1">1:1 Square</option>
+                </select>
+              </div>
+              <input
+                type="file"
+                accept="image/*,video/*"
+                onChange={(e) => e.target.files?.[0] && handleS3FileUpload(e.target.files[0])}
+                className="text-xs text-[#B8B3CE]"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {mediaAssets.map((a) => (
+                <div key={a.id} className="bg-tfCard rounded-xl overflow-hidden border border-purple-500/25 p-2 space-y-1.5">
+                  {a.mediaType === 'VIDEO' ? (
+                    <video src={a.url} controls className="w-full h-32 object-cover rounded-lg" />
+                  ) : (
+                    <img src={a.url} alt={a.altText || a.title} className="w-full h-32 object-cover rounded-lg" />
+                  )}
+                  <div className="text-xs font-bold truncate">{a.title}</div>
+                  <div className="text-[10px] text-[#B8B3CE] flex justify-between">
+                    <span>{a.sectionKey} ({a.aspectRatio})</span>
+                    <button
+                      onClick={async () => {
+                        await adminFetch(`/media/${a.id}`, { method: 'DELETE' });
+                        loadAll();
+                      }}
+                      className="text-red-400"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 6. USER MANAGEMENT */}
+        {active === 'users' && (
+          <div className="space-y-2">
+            {users.map((u) => (
+              <div key={u.id} className="bg-tfCard p-4 rounded-xl border border-purple-500/20 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="font-bold text-sm">@{u.username} • {u.displayName} {u.isVerified && '✓'}</div>
+                  <div className="text-xs text-[#B8B3CE]">{u.role} • {u.status} • Followers: {u.creatorProfile?.followersCount || 0} • Watch Mins: {u.creatorProfile?.totalWatchMinutes || 0}</div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={async () => {
+                      await adminFetch(`/admin/users/${u.id}/status`, { method: 'PATCH', body: JSON.stringify({ isVerified: !u.isVerified, reason: 'Admin toggle' }) });
+                      loadAll();
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-tfBlue/20 text-tfBlue text-xs font-bold"
+                  >
+                    {u.isVerified ? 'Unverify' : 'Verify'}
+                  </button>
+                  <button
+                    onClick={async () => {
+                      await adminFetch(`/admin/users/${u.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE', reason: 'Admin action' }) });
+                      loadAll();
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-300 text-xs font-bold"
+                  >
+                    {u.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* 7 & 8. REELS, PHOTOS & STORIES MANAGEMENT */}
+        {(active === 'reels' || active === 'photos') && (
+          <div className="space-y-3">
+            {videos
+              .filter((v) => (active === 'photos' ? ['PHOTO', 'STORY'].includes(v.mediaType) : ['REEL', 'VIDEO'].includes(v.mediaType)))
+              .map((v) => (
+                <div key={v.id} className="bg-tfCard p-4 rounded-xl flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="font-bold text-sm">[{v.mediaType}] {v.title}</div>
+                    <div className="text-xs text-[#B8B3CE]">@{v.creator?.username} • Raw: {v.rawViews} • Verified: {v.verifiedViews} • Likes: {v.likesCount} • {v.moderationStatus}</div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={async () => {
+                        const caption = window.prompt('Edit Caption:', v.caption);
+                        if (caption !== null) {
+                          await adminFetch(`/admin/videos/${v.id}`, { method: 'PATCH', body: JSON.stringify({ caption }) });
+                          loadAll();
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-tfBlue/20 text-tfBlue text-xs font-bold"
+                    >
+                      Edit Caption
+                    </button>
+                    <button
+                      onClick={async () => {
+                        await adminFetch(`/admin/videos/${v.id}/moderation`, {
+                          method: 'PATCH',
+                          body: JSON.stringify({ moderationStatus: v.moderationStatus === 'APPROVED' ? 'REMOVED' : 'APPROVED', reason: 'Moderation' }),
+                        });
+                        loadAll();
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-tfPink/20 text-tfPink text-xs font-bold"
+                    >
+                      {v.moderationStatus === 'APPROVED' ? 'Takedown' : 'Approve'}
                     </button>
                   </div>
                 </div>
@@ -276,207 +528,143 @@ export default function AdminPanelPage() {
           </div>
         )}
 
-        {active === 'businesses' && (
+        {/* 9. LIVE STREAMING */}
+        {active === 'live' && (
           <div className="space-y-3">
-            {businesses.map((b) => (
-              <div key={b.id} className="bg-tfCard p-4 rounded-xl border border-purple-500/25 flex items-center justify-between">
-                <div>
-                  <div className="font-bold">{b.brandName} ({b.legalName})</div>
-                  <div className="text-xs text-[#B8B3CE]">{b.category} • {b.city} • Status: {b.verificationStatus}</div>
+            {liveSessions.length === 0 ? (
+              <div className="bg-tfCard p-5 rounded-2xl text-xs text-[#B8B3CE]">No live sessions recorded yet. Real live sessions appear here when started.</div>
+            ) : (
+              liveSessions.map((ls) => (
+                <div key={ls.id} className="bg-tfCard p-4 rounded-xl flex justify-between items-center text-xs">
+                  <div><div className="font-bold">{ls.title}</div><div>Viewers: {ls.viewerCount} (Peak: {ls.peakViewers}) • {ls.status}</div></div>
+                  {ls.status === 'ACTIVE' && (
+                    <button onClick={async () => { await adminFetch(`/admin/live-sessions/${ls.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'TERMINATED' }) }); loadAll(); }} className="px-3 py-1 rounded-lg bg-red-500/20 text-red-300 font-bold">End Stream</button>
+                  )}
                 </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={async () => {
-                      await adminFetch(`/admin/businesses/${b.id}/verify`, { method: 'PATCH', body: JSON.stringify({ verificationStatus: 'APPROVED', notes: 'Approved by Admin' }) });
-                      loadAll();
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold"
-                  >
-                    Approve
-                  </button>
-                  <button
-                    onClick={async () => {
-                      await adminFetch(`/admin/businesses/${b.id}/verify`, { method: 'PATCH', body: JSON.stringify({ verificationStatus: 'REJECTED', notes: 'Documents incomplete' }) });
-                      loadAll();
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-300 text-xs font-bold"
-                  >
-                    Reject
-                  </button>
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         )}
 
-        {active === 'videos' && (
-          <div className="space-y-4">
-            <h3 className="font-bold text-sm">Videos ({videos.length})</h3>
-            {videos.map((v) => (
-              <div key={v.id} className="bg-tfCard p-4 rounded-xl flex items-center justify-between">
-                <div>
-                  <div className="font-bold text-sm">{v.title}</div>
-                  <div className="text-xs text-[#B8B3CE]">@{v.creator?.username} • Raw: {v.rawViews} • Verified: {v.verifiedViews} • {v.moderationStatus}</div>
-                </div>
-                <button
-                  onClick={async () => {
-                    await adminFetch(`/admin/videos/${v.id}/moderation`, {
-                      method: 'PATCH',
-                      body: JSON.stringify({ moderationStatus: v.moderationStatus === 'APPROVED' ? 'REMOVED' : 'APPROVED', reason: 'Moderation review' }),
-                    });
-                    loadAll();
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-tfPink/20 text-tfPink text-xs font-bold"
-                >
-                  {v.moderationStatus === 'APPROVED' ? 'Takedown' : 'Restore'}
-                </button>
-              </div>
-            ))}
-            <h3 className="font-bold text-sm pt-2">Moderation Cases ({modCases.length})</h3>
-            {modCases.map((c) => (
-              <div key={c.id} className="bg-tfCard p-3 rounded-xl text-xs flex justify-between">
-                <span>{c.targetType} ({c.targetId}) — {c.reason}</span>
-                <span className="font-bold text-amber-400">{c.status}</span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {active === 'campaigns' && (
-          <div className="space-y-3">
-            {campaigns.map((c) => (
-              <div key={c.id} className="bg-tfCard p-4 rounded-xl flex items-center justify-between">
-                <div>
-                  <div className="font-bold">{c.title}</div>
-                  <div className="text-xs text-[#B8B3CE]">{c.business?.brandName} • Funded: ₹{c.amountFunded} / ₹{c.totalBudget} • Status: {c.status}</div>
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={async () => {
-                      await adminFetch(`/admin/campaigns/${c.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: 'LIVE', reason: 'Admin approved' }) });
-                      loadAll();
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold"
-                  >
-                    Set Live
-                  </button>
-                  <button
-                    onClick={async () => {
-                      await adminFetch(`/admin/campaigns/${c.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: 'PAUSED', reason: 'Admin paused' }) });
-                      loadAll();
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-bold"
-                  >
-                    Pause
-                  </button>
-                  <button
-                    onClick={async () => {
-                      await adminFetch(`/admin/campaigns/${c.id}/publish-submissions`, { method: 'POST' });
-                      loadAll();
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-tfBlue/20 text-tfBlue text-xs font-bold"
-                  >
-                    Simultaneous Publish
-                  </button>
-                  <button
-                    onClick={async () => {
-                      await adminFetch(`/admin/campaigns/${c.id}/calculate-winners`, { method: 'POST' });
-                      loadAll();
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-tfPink/20 text-tfPink text-xs font-bold"
-                  >
-                    Calculate Winners
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {active === 'earn' && (
-          <div className="space-y-4 max-w-2xl">
+        {/* 10. ADVERTISEMENT MANAGEMENT */}
+        {active === 'ads' && (
+          <div className="space-y-5">
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                await adminFetch('/admin/challenges', { method: 'POST', body: JSON.stringify(newChallenge) });
-                setNewChallenge({ title: '', rewardAmount: '5000', verifiedViewTarget: '50000', winnerSlots: '5' });
+                await adminFetch('/admin/ads', { method: 'POST', body: JSON.stringify(adForm) });
+                setAdForm({ title: '', description: '', mediaType: 'IMAGE', mediaUrl: '', destinationUrl: 'https://adds-pxua.vercel.app', placement: 'CREATOR_HUB_BAR', budgetInr: '5000' });
+                setMsg('Advertisement created and published!');
                 loadAll();
               }}
-              className="bg-tfCard p-5 rounded-2xl space-y-3"
+              className="bg-tfCard p-5 rounded-2xl border border-purple-500/25 space-y-3 max-w-2xl"
             >
-              <h3 className="font-bold text-sm">Create Earn Tab Challenge</h3>
-              <input className="w-full bg-tfSecondary p-3 rounded-xl text-sm" placeholder="Challenge Title" value={newChallenge.title} onChange={(e) => setNewChallenge({ ...newChallenge, title: e.target.value })} required />
-              <div className="grid grid-cols-3 gap-2">
-                <input className="bg-tfSecondary p-2.5 rounded-xl text-sm" placeholder="Reward ₹" value={newChallenge.rewardAmount} onChange={(e) => setNewChallenge({ ...newChallenge, rewardAmount: e.target.value })} />
-                <input className="bg-tfSecondary p-2.5 rounded-xl text-sm" placeholder="Verified Views" value={newChallenge.verifiedViewTarget} onChange={(e) => setNewChallenge({ ...newChallenge, verifiedViewTarget: e.target.value })} />
-                <input className="bg-tfSecondary p-2.5 rounded-xl text-sm" placeholder="Slots" value={newChallenge.winnerSlots} onChange={(e) => setNewChallenge({ ...newChallenge, winnerSlots: e.target.value })} />
+              <h3 className="font-bold text-sm">Create Universal Advertisement</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input className="bg-tfSecondary p-2.5 rounded-xl text-xs" placeholder="Ad Title" value={adForm.title} onChange={(e) => setAdForm({ ...adForm, title: e.target.value })} required />
+                <select className="bg-tfSecondary p-2.5 rounded-xl text-xs" value={adForm.placement} onChange={(e) => setAdForm({ ...adForm, placement: e.target.value })}>
+                  <option value="CREATOR_HUB_BAR">Creator Hub Ad Bar</option>
+                  <option value="FEED">Home Feed</option>
+                  <option value="REELS">Reels</option>
+                  <option value="PROFILE">Profile</option>
+                  <option value="SHOP">Shop</option>
+                </select>
+                <input className="bg-tfSecondary p-2.5 rounded-xl text-xs" placeholder="Media Image/Video URL" value={adForm.mediaUrl} onChange={(e) => setAdForm({ ...adForm, mediaUrl: e.target.value })} required />
+                <input className="bg-tfSecondary p-2.5 rounded-xl text-xs" placeholder="Destination URL" value={adForm.destinationUrl} onChange={(e) => setAdForm({ ...adForm, destinationUrl: e.target.value })} required />
               </div>
-              <button className="px-5 py-2.5 rounded-xl bg-tfPurple font-bold text-sm">Publish Challenge</button>
+              <button className="px-5 py-2 rounded-xl bg-tfPink text-xs font-bold">Publish Ad</button>
             </form>
-            {challenges.map((ch) => (
-              <div key={ch.id} className="bg-tfCard p-4 rounded-xl flex justify-between">
-                <div><div className="font-bold">{ch.title}</div><div className="text-xs text-[#B8B3CE]">₹{ch.rewardAmount} @ {ch.verifiedViewTarget.toLocaleString()} views</div></div>
-                <span className="text-xs text-emerald-400 font-bold">{ch.status}</span>
-              </div>
-            ))}
-          </div>
-        )}
 
-        {active === 'coins' && coinsData && (
-          <div className="space-y-4">
-            <div className="bg-tfCard p-5 rounded-2xl space-y-3">
-              <div className="font-bold">Jai Shri Ram Coin Configuration ({coinsData.config?.termsVersion})</div>
-              <div className="text-xs text-[#B8B3CE]">
-                1 Coin = ₹{coinsData.config?.conversionRateInr} • Threshold: {coinsData.config?.redemptionThresholdCoins} Coins = ₹{coinsData.config?.redemptionCashInr} • Referral: {coinsData.config?.coinsPerReferral} Coins
-              </div>
-              <div className="flex gap-3">
-                <button
-                  onClick={async () => {
-                    await adminFetch('/admin/coins/config', { method: 'PATCH', body: JSON.stringify({ enabled: !coinsData.config.enabled, reason: 'Toggle Coin Centre' }) });
-                    loadAll();
-                  }}
-                  className="px-4 py-2 rounded-xl bg-tfPurple text-xs font-bold"
-                >
-                  {coinsData.config?.enabled ? 'Pause Coin Earning' : 'Enable Coin Earning'}
-                </button>
-                <button
-                  onClick={async () => {
-                    await adminFetch('/admin/coins/config', { method: 'PATCH', body: JSON.stringify({ cashRedemptionEnabled: !coinsData.config.cashRedemptionEnabled, reason: 'Owner cash redemption approval' }) });
-                    loadAll();
-                  }}
-                  className="px-4 py-2 rounded-xl bg-amber-500/20 text-amber-300 text-xs font-bold"
-                >
-                  Cash Redemption: {coinsData.config?.cashRedemptionEnabled ? 'ENABLED' : 'LOCKED (Owner Approval)'}
-                </button>
-              </div>
-            </div>
-            <h3 className="font-bold text-sm">Immutable Coin Ledger</h3>
-            {(coinsData.ledger || []).map((l: any) => (
-              <div key={l.id} className="bg-tfCard p-3 rounded-xl text-xs flex justify-between">
-                <span>@{l.user?.username} • {l.sourceType} ({l.status})</span>
-                <span className="font-bold text-amber-300">{l.coinDelta > 0 ? `+${l.coinDelta}` : l.coinDelta} coins</span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {active === 'finance' && (
-          <div className="space-y-4">
-            <h3 className="font-bold text-sm">Creator & Coin Payout Queue ({finance.payouts.length})</h3>
-            {finance.payouts.map((p: any) => (
-              <div key={p.id} className="bg-tfCard p-4 rounded-xl flex items-center justify-between">
+            {ads.map((a) => (
+              <div key={a.id} className="bg-tfCard p-4 rounded-xl flex flex-wrap justify-between items-center gap-2 text-xs">
                 <div>
-                  <div className="font-bold text-sm">@{p.user?.username} — ₹{p.amount} ({p.sourceLedger})</div>
-                  <div className="text-xs text-[#B8B3CE]">Dest: {p.destination} • Status: {p.status}</div>
+                  <div className="font-bold text-sm">{a.title} ({a.placement})</div>
+                  <div className="text-[#B8B3CE]">Impressions: {a.impressions} • Genuine Views: {a.genuineViews} • Clicks: {a.clicks} • CTR: {a.impressions ? ((a.clicks / a.impressions) * 100).toFixed(1) : 0}%</div>
+                </div>
+                <button
+                  onClick={async () => {
+                    await adminFetch(`/admin/ads/${a.id}`, { method: 'PATCH', body: JSON.stringify({ status: a.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE' }) });
+                    loadAll();
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-tfPurple/30 font-bold"
+                >
+                  {a.status}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* 11. CREATOR & MONETIZATION */}
+        {active === 'creators' && (
+          <div className="space-y-4">
+            <div className="bg-tfCard p-5 rounded-2xl flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="font-bold text-sm">Monthly Monetization Formula</div>
+                <div className="text-xs text-[#B8B3CE]">
+                  Min Followers: {monetization.config?.minFollowers} • Min Watch Hours: {monetization.config?.minWatchHours} • RPM: ₹{monetization.config?.rpmInr}
+                </div>
+              </div>
+              <button
+                onClick={async () => {
+                  const res = await adminFetch('/admin/monetization/calculate-month', { method: 'POST', body: JSON.stringify({}) });
+                  setMsg(`Calculated ${res.count} creator statements for ${res.monthKey}`);
+                  loadAll();
+                }}
+                className="px-4 py-2 rounded-xl bg-tfPink text-xs font-bold"
+              >
+                Run Monthly Calculation
+              </button>
+            </div>
+            {(monetization.statements || []).map((s: any) => (
+              <div key={s.id} className="bg-tfCard p-3 rounded-xl text-xs flex justify-between">
+                <span>@{s.user?.username} • {s.monthKey} • Eligible Views: {s.eligibleViews}</span>
+                <span className="font-bold text-emerald-400">Est: ₹{s.estimatedEarnings} ({s.status})</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* 12, 13, 14, 15. REVENUE, EARNINGS, WITHDRAWALS & PAYMENTS */}
+        {(active === 'revenue' || active === 'earnings' || active === 'withdrawals' || active === 'payments') && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="bg-tfCard p-4 rounded-xl"><div className="text-xs text-[#B8B3CE]">Total Revenue</div><div className="text-xl font-black text-emerald-400">₹{(m.campaignRevenueInr || 0).toLocaleString()}</div></div>
+              <div className="bg-tfCard p-4 rounded-xl"><div className="text-xs text-[#B8B3CE]">Creator Earnings</div><div className="text-xl font-black">₹{(m.totalCreatorEarningsInr || 0).toLocaleString()}</div></div>
+              <div className="bg-tfCard p-4 rounded-xl"><div className="text-xs text-[#B8B3CE]">Withdrawn</div><div className="text-xl font-black">₹{(m.totalWithdrawalsInr || 0).toLocaleString()}</div></div>
+              <div className="bg-tfCard p-4 rounded-xl"><div className="text-xs text-[#B8B3CE]">Net Platform Revenue</div><div className="text-xl font-black text-tfBlue">₹{(m.netPlatformRevenueInr || 0).toLocaleString()}</div></div>
+            </div>
+
+            {coinsData && (
+              <div className="bg-tfCard p-4 rounded-xl flex flex-wrap justify-between items-center gap-2 text-xs">
+                <span>Coin Rate: {coinsData.config?.redemptionThresholdCoins} Coins = ₹{coinsData.config?.redemptionCashInr}</span>
+                <button
+                  onClick={async () => {
+                    await adminFetch('/admin/coins/config', { method: 'PATCH', body: JSON.stringify({ enabled: !coinsData.config.enabled }) });
+                    loadAll();
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-tfPurple font-bold"
+                >
+                  {coinsData.config?.enabled ? 'Coins Enabled' : 'Coins Paused'}
+                </button>
+              </div>
+            )}
+
+            <h3 className="font-bold text-sm">Withdrawals Queue ({finance.payouts.length})</h3>
+            {finance.payouts.map((p: any) => (
+              <div key={p.id} className="bg-tfCard p-4 rounded-xl flex flex-wrap justify-between items-center gap-2 text-xs">
+                <div>
+                  <div className="font-bold">@{p.user?.username} — ₹{p.amount} ({p.method})</div>
+                  <div className="text-[#B8B3CE]">Dest: {p.destination} • Status: {p.status}</div>
                 </div>
                 {p.status === 'REQUESTED' && (
                   <button
                     onClick={async () => {
-                      const proofUrl = window.prompt('Optional Payment Proof URL:') || undefined;
+                      const proofUrl = window.prompt('Payment Proof URL (optional):') || undefined;
                       await adminFetch(`/admin/finance/payouts/${p.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'PAID', proofUrl }) });
                       loadAll();
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold"
+                    className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold"
                   >
                     Mark Paid + Proof
                   </button>
@@ -486,52 +674,91 @@ export default function AdminPanelPage() {
           </div>
         )}
 
-        {active === 'notifications' && (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const res = await adminFetch('/admin/notifications/broadcast', { method: 'POST', body: JSON.stringify(broadcast) });
-              setMsg(`Sent to ${res.sentCount} users`);
-              setBroadcast({ title: '', body: '', targetRole: 'ALL' });
-            }}
-            className="max-w-xl bg-tfCard p-5 rounded-2xl space-y-3"
-          >
-            <h3 className="font-bold">Send Cohort Notification</h3>
-            <input className="w-full bg-tfSecondary p-3 rounded-xl text-sm" placeholder="Title" value={broadcast.title} onChange={(e) => setBroadcast({ ...broadcast, title: e.target.value })} required />
-            <textarea className="w-full bg-tfSecondary p-3 rounded-xl text-sm" placeholder="Message body..." value={broadcast.body} onChange={(e) => setBroadcast({ ...broadcast, body: e.target.value })} required />
-            <button className="px-5 py-2.5 rounded-xl bg-tfPink font-bold text-sm">Broadcast Notification</button>
-          </form>
-        )}
+        {/* 16 & 17. REPORTS & CSV IMPORT / EXPORT */}
+        {(active === 'reports' || active === 'csv') && (
+          <div className="space-y-5">
+            <div className="bg-tfCard p-5 rounded-2xl space-y-3">
+              <h3 className="font-bold text-sm">Export Data (CSV)</h3>
+              <div className="flex flex-wrap gap-2">
+                {['users', 'reels', 'ads', 'revenue', 'earnings', 'withdrawals', 'payments'].map((t) => (
+                  <a
+                    key={t}
+                    href={`${API_URL}/admin/csv/export?type=${t}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-tfPurple text-xs font-bold capitalize"
+                  >
+                    <Download size={13} /> {t}.csv
+                  </a>
+                ))}
+              </div>
+            </div>
 
-        {active === 'reports' && (
-          <div className="bg-tfCard p-6 rounded-2xl space-y-4">
-            <h3 className="font-bold">Export Platform Reports (CSV)</h3>
-            <a
-              href={`${API_URL}/admin/reports/export`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-tfPurple font-bold text-sm"
-            >
-              <Download size={16} /> Download Campaigns & Finance CSV
-            </a>
+            <div className="bg-tfCard p-5 rounded-2xl space-y-3 max-w-2xl">
+              <h3 className="font-bold text-sm">Bulk CSV Import (Validated Preview &amp; Commit)</h3>
+              <textarea rows={4} className="w-full bg-tfSecondary p-3 rounded-xl text-xs font-mono" value={csvImportText} onChange={(e) => setCsvImportText(e.target.value)} />
+              <div className="flex gap-2">
+                <button
+                  onClick={async () => {
+                    const res = await adminFetch('/admin/csv/import', { method: 'POST', body: JSON.stringify({ target: 'sections', csvText: csvImportText, confirm: false }) });
+                    setCsvPreview(res);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-tfBlue text-xs font-bold"
+                >
+                  Preview &amp; Validate
+                </button>
+                <button
+                  onClick={async () => {
+                    const res = await adminFetch('/admin/csv/import', { method: 'POST', body: JSON.stringify({ target: 'sections', csvText: csvImportText, confirm: true }) });
+                    setMsg(`Imported ${res.imported} records!`);
+                    loadAll();
+                  }}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 text-xs font-bold"
+                >
+                  Confirm Import
+                </button>
+              </div>
+              {csvPreview && <pre className="text-[11px] bg-tfSecondary p-3 rounded-xl overflow-x-auto">{JSON.stringify(csvPreview, null, 2)}</pre>}
+            </div>
           </div>
         )}
 
-        {active === 'settings' && (
+        {/* 18 & 19. ADMIN ROLES & INTEGRATIONS */}
+        {(active === 'admins' || active === 'integrations') && (
+          <div className="space-y-4">
+            <div className="bg-tfCard p-5 rounded-2xl space-y-2 text-xs">
+              <div className="font-bold text-sm">Connected Cloud &amp; Payment Integrations (Secrets Masked)</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                {(dash?.providers || []).map((p: any) => (
+                  <div key={p.name} className="bg-tfSecondary p-3 rounded-xl">
+                    <div className="font-bold">{p.name}</div>
+                    <div className={p.configured ? 'text-emerald-400 font-bold' : 'text-amber-400'}>
+                      {p.configured ? `CONNECTED (${p.provider})` : 'UNCONFIGURED'}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="bg-tfCard p-5 rounded-2xl text-xs space-y-1">
+              <div className="font-bold text-sm">RBAC Roles Active</div>
+              <p className="text-[#B8B3CE]">Super Admin (`ADMIN`), Content Moderator (`MODERATOR`), Finance Manager (`FINANCE_ADMIN`), Business Owner (`BUSINESS_OWNER`), Creator (`CREATOR`).</p>
+            </div>
+          </div>
+        )}
+
+        {/* 20 & 21. SETTINGS & AUDIT LOGS */}
+        {(active === 'settings' || active === 'audit') && (
           <div className="space-y-4">
             <h3 className="font-bold text-sm">Feature Flags</h3>
             {(settingsData.flags || []).map((f: any) => (
-              <div key={f.key} className="bg-tfCard p-4 rounded-xl flex justify-between items-center">
-                <div>
-                  <div className="font-bold text-sm">{f.key}</div>
-                  <div className="text-xs text-[#B8B3CE]">{f.description}</div>
-                </div>
+              <div key={f.key} className="bg-tfCard p-4 rounded-xl flex justify-between items-center text-xs">
+                <div><div className="font-bold">{f.key}</div><div className="text-[#B8B3CE]">{f.description}</div></div>
                 <button
                   onClick={async () => {
                     await adminFetch('/admin/settings/flag', { method: 'PATCH', body: JSON.stringify({ key: f.key, enabled: !f.enabled }) });
                     loadAll();
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold ${f.enabled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-zinc-700 text-zinc-300'}`}
+                  className={`px-3 py-1.5 rounded-lg font-bold ${f.enabled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-zinc-700 text-zinc-300'}`}
                 >
                   {f.enabled ? 'ENABLED' : 'DISABLED'}
                 </button>
@@ -540,18 +767,9 @@ export default function AdminPanelPage() {
             <h3 className="font-bold text-sm pt-2">Immutable Audit Logs ({settingsData.auditLogs.length})</h3>
             {(settingsData.auditLogs || []).map((log: any) => (
               <div key={log.id} className="bg-tfCard p-3 rounded-xl text-xs">
-                <span className="font-bold text-tfPink">{log.action}</span> by @{log.actor?.username} on {log.entity} ({log.entityId})
+                <span className="font-bold text-tfPink">{log.action}</span> by @{log.actor?.username} on {log.entity} ({log.entityId}) • {new Date(log.createdAt).toLocaleString()}
               </div>
             ))}
-          </div>
-        )}
-
-        {['advertising', 'local', 'referrals', 'ecosystem', 'taxonomy'].includes(active) && (
-          <div className="bg-tfCard p-5 rounded-2xl space-y-2 text-sm">
-            <div className="font-bold">Live Module Data Connected</div>
-            <div className="text-xs text-[#B8B3CE]">
-              Managed Ad Requests: {advertising.managedRequests?.length || 0} • AI Jobs: {advertising.aiJobs?.length || 0} • Local Listings: {localListings.length} • Referrals: {referrals.length} • Ecosystem Items (Phase 2-4): {ecosystem.length}
-            </div>
           </div>
         )}
       </main>

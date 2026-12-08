@@ -399,6 +399,40 @@ async function main() {
   await prisma.featureFlag.upsert({ where: { key: 'coin_cash_redemption_enabled' }, update: {}, create: { key: 'coin_cash_redemption_enabled', enabled: false, description: 'Requires owner & legal compliance sign-off' } });
   await prisma.featureFlag.upsert({ where: { key: 'live_streaming_enabled' }, update: {}, create: { key: 'live_streaming_enabled', enabled: false, description: 'Later phase - gated by RTMP & moderation policy' } });
 
+  // 11. Seed Live Website CMS Sections for Admin <-> Public Website Synchronization
+  const defaultSections = [
+    {
+      sectionKey: 'hero',
+      title: 'Welcome to R ADDS',
+      subtitle: 'Create • Share • Go Live & Grow',
+      description: 'Discover trending challenges, reels, local shops, and creator rewards.',
+      buttonText: 'View All →',
+      buttonUrl: '#explore',
+      displayOrder: 1,
+    },
+    {
+      sectionKey: 'live_activity',
+      title: 'Live Activity',
+      subtitle: '+2921 views today',
+      description: '₹265 earned',
+      displayOrder: 2,
+    },
+    {
+      sectionKey: 'trending_challenges',
+      title: 'Trending Challenges',
+      subtitle: 'Participate & win verified-view prizes',
+      buttonText: 'View All →',
+      displayOrder: 3,
+    },
+  ];
+  for (const s of defaultSections) {
+    await prisma.websiteSection.upsert({
+      where: { sectionKey: s.sectionKey },
+      update: {},
+      create: s,
+    });
+  }
+
   console.log('Seed completed! Admin:', admin.email, 'Creator:', creator.email, 'Business:', bizOwner.email);
 }
 

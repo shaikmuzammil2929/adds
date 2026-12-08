@@ -13,14 +13,17 @@ const router = Router();
 
 router.use(authenticate, requireRole('ADMIN', 'MODERATOR', 'FINANCE_ADMIN'));
 
-// 1. Dashboard Overview
+// 1. Dashboard Overview (20 Real-Time Database Metrics + Revenue Breakdown)
 router.get('/dashboard', async (_req, res) => {
   const [
     totalUsers, activeUsers, creators, influencers,
     verifiedBusinesses, pendingBusinesses,
-    totalVideos, pendingVideos,
-    activeCampaigns, paymentsAgg, payoutsPending,
-    openModerationCases, localListings, coinLedgerAgg, reserves,
+    totalReels, totalPhotos, totalStories, pendingVideos,
+    totalLiveSessions, activeLiveSessions,
+    videoAgg, followersCount, commentsCount,
+    totalAds, adsAgg,
+    activeCampaigns, paymentsAgg, payoutsTotalAgg, payoutsPendingAgg,
+    creatorEarningsAgg, openModerationCases, localListings, coinLedgerAgg, reserves,
   ] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { status: 'ACTIVE' } }),
@@ -28,16 +31,31 @@ router.get('/dashboard', async (_req, res) => {
     prisma.user.count({ where: { role: 'INFLUENCER' } }),
     prisma.business.count({ where: { verificationStatus: 'APPROVED' } }),
     prisma.business.count({ where: { verificationStatus: { in: ['SUBMITTED', 'UNDER_REVIEW'] } } }),
-    prisma.video.count(),
+    prisma.video.count({ where: { mediaType: { in: ['REEL', 'VIDEO'] } } }),
+    prisma.video.count({ where: { mediaType: 'PHOTO' } }),
+    prisma.video.count({ where: { mediaType: 'STORY' } }),
     prisma.video.count({ where: { moderationStatus: 'PENDING' } }),
-    prisma.campaign.count({ where: { status: 'LIVE' } }),
+    prisma.liveSession.count(),
+    prisma.liveSession.count({ where: { status: 'ACTIVE' } }),
+    prisma.video.aggregate({ _sum: { rawViews: true, verifiedViews: true, likesCount: true, sharesCount: true } }),
+    prisma.follow.count(),
+    prisma.comment.count(),
+    prisma.advertisement.count(),
+    prisma.advertisement.aggregate({ _sum: { impressions: true, clicks: true, budgetInr: true } }),
+    prisma.campaign.count({ where: { status: { in: ['LIVE', 'ACCEPTING_SUBMISSIONS', 'PROMOTION_ACTIVE'] } } }),
     prisma.payment.aggregate({ where: { status: 'PAID' }, _sum: { amount: true } }),
+    prisma.payoutRequest.aggregate({ where: { status: 'PAID' }, _sum: { amount: true } }),
     prisma.payoutRequest.count({ where: { status: { in: ['REQUESTED', 'UNDER_REVIEW'] } } }),
+    prisma.walletLedgerEntry.aggregate({ where: { entryType: 'CREDIT' }, _sum: { amount: true } }),
     prisma.moderationCase.count({ where: { status: { in: ['OPEN', 'UNDER_REVIEW'] } } }),
     prisma.localListing.count({ where: { status: 'ACTIVE' } }),
     prisma.coinLedger.aggregate({ where: { status: 'APPROVED' }, _sum: { coinDelta: true } }),
     prisma.rewardReserve.findMany(),
   ]);
+
+  const watchAgg = await prisma.creatorProfile.aggregate({ _sum: { totalWatchMinutes: true } });
+  const totalRevenue = paymentsAgg._sum.amount || 0;
+  const totalWithdrawals = payoutsTotalAgg._sum.amount || 0;
 
   res.json({
     metrics: {
@@ -47,11 +65,29 @@ router.get('/dashboard', async (_req, res) => {
       influencers,
       verifiedBusinesses,
       pendingBusinesses,
-      totalVideos,
+      totalVideos: totalReels + totalPhotos + totalStories,
+      totalReels,
+      totalPhotos,
+      totalStories,
+      totalLiveSessions,
+      activeLiveSessions,
+      totalVideoViews: videoAgg._sum.rawViews || 0,
+      totalVerifiedViews: videoAgg._sum.verifiedViews || 0,
+      totalWatchHours: Math.round(((watchAgg._sum.totalWatchMinutes || 0) / 60) * 10) / 10,
+      totalFollowers: followersCount,
+      totalLikes: videoAgg._sum.likesCount || 0,
+      totalComments: commentsCount,
+      totalShares: videoAgg._sum.sharesCount || 0,
+      totalAds,
+      totalAdImpressions: adsAgg._sum.impressions || 0,
+      totalAdClicks: adsAgg._sum.clicks || 0,
+      campaignRevenueInr: totalRevenue,
+      totalCreatorEarningsInr: creatorEarningsAgg._sum.amount || 0,
+      totalWithdrawalsInr: totalWithdrawals,
+      netPlatformRevenueInr: totalRevenue - totalWithdrawals,
       pendingVideos,
       activeCampaigns,
-      campaignRevenueInr: paymentsAgg._sum.amount || 0,
-      payoutRequestsPending: payoutsPending,
+      payoutRequestsPending: payoutsPendingAgg,
       openModerationCases,
       localListings,
       approvedCoinsLiabilityCount: coinLedgerAgg._sum.coinDelta || 0,
@@ -680,6 +716,132 @@ router.get('/ad-wallet', requireRole('ADMIN', 'FINANCE_ADMIN'), async (_req, res
     take: 100,
   });
   res.json({ items: entries });
+});
+
+// Live Sessions Management
+router.get('/live-sessions', async (_req, res) => {
+  const items = await prisma.liveSession.findMany({ orderBy: { startedAt: 'desc' }, take: 50 });
+  res.json({ items });
+});
+
+router.patch('/live-sessions/:id', requireRole('ADMIN', 'MODERATOR'), async (req, res) => {
+  const { status } = req.body as { status: string };
+  const updated = await prisma.liveSession.update({
+    where: { id: String(req.params.id) },
+    data: { status, ...(status !== 'ACTIVE' ? { endedAt: new Date() } : {}) },
+  });
+  await writeAuditLog({ actorId: req.user!.id, action: 'LIVE_SESSION_MODERATED', entity: 'LiveSession', entityId: updated.id, afterState: { status } });
+  res.json(updated);
+});
+
+// Edit Reel Caption / Visibility
+router.patch('/videos/:id', requireRole('ADMIN', 'MODERATOR'), async (req, res) => {
+  const { title, caption, moderationStatus, visibility } = req.body;
+  const updated = await prisma.video.update({
+    where: { id: String(req.params.id) },
+    data: {
+      ...(title !== undefined ? { title } : {}),
+      ...(caption !== undefined ? { caption } : {}),
+      ...(moderationStatus !== undefined ? { moderationStatus } : {}),
+      ...(visibility !== undefined ? { visibility } : {}),
+    },
+  });
+  res.json(updated);
+});
+
+// Multi-Type CSV Export (users, reels, ads, revenue, earnings, withdrawals, payments)
+router.get('/csv/export', requireRole('ADMIN', 'FINANCE_ADMIN'), async (req, res) => {
+  const type = String(req.query.type || 'users');
+  let csv = '';
+
+  if (type === 'users') {
+    const rows = await prisma.user.findMany({ orderBy: { createdAt: 'desc' } });
+    csv = 'ID,Username,DisplayName,Email,Role,Status,Verified,CreatedAt\n' +
+      rows.map((u) => `"${u.id}","${u.username}","${u.displayName}","${u.email || ''}","${u.role}","${u.status}",${u.isVerified},"${u.createdAt.toISOString()}"`).join('\n');
+  } else if (type === 'reels') {
+    const rows = await prisma.video.findMany({ include: { creator: { select: { username: true } } } });
+    csv = 'ID,Title,Creator,MediaType,RawViews,VerifiedViews,Likes,Status\n' +
+      rows.map((v) => `"${v.id}","${v.title.replace(/"/g, '""')}","${v.creator.username}","${v.mediaType}",${v.rawViews},${v.verifiedViews},${v.likesCount},"${v.moderationStatus}"`).join('\n');
+  } else if (type === 'ads') {
+    const rows = await prisma.advertisement.findMany();
+    csv = 'ID,Title,Placement,MediaType,BudgetINR,Impressions,GenuineViews,Clicks,Status\n' +
+      rows.map((a) => `"${a.id}","${a.title.replace(/"/g, '""')}","${a.placement}","${a.mediaType}",${a.budgetInr},${a.impressions},${a.genuineViews},${a.clicks},"${a.status}"`).join('\n');
+  } else if (type === 'withdrawals') {
+    const rows = await prisma.payoutRequest.findMany({ include: { user: { select: { username: true } } } });
+    csv = 'ID,Username,Method,AmountINR,Destination,Status,ProofURL,CreatedAt\n' +
+      rows.map((p) => `"${p.id}","${p.user.username}","${p.method}",${p.amount},"${p.destination}","${p.status}","${p.proofUrl || ''}","${p.createdAt.toISOString()}"`).join('\n');
+  } else if (type === 'payments' || type === 'revenue') {
+    const rows = await prisma.payment.findMany({ include: { business: { select: { brandName: true } } } });
+    csv = 'ID,Business,Purpose,Gateway,AmountINR,Status,GatewayRef,CreatedAt\n' +
+      rows.map((p) => `"${p.id}","${p.business.brandName}","${p.purpose}","${p.gateway}",${p.amount},"${p.status}","${p.gatewayRef || ''}","${p.createdAt.toISOString()}"`).join('\n');
+  } else {
+    const rows = await prisma.walletLedgerEntry.findMany({ include: { user: { select: { username: true } } } });
+    csv = 'ID,Username,EntryType,Bucket,Category,AmountINR,Reason,CreatedAt\n' +
+      rows.map((w) => `"${w.id}","${w.user.username}","${w.entryType}","${w.bucket}","${w.sourceCategory}",${w.amount},"${w.reason.replace(/"/g, '""')}","${w.createdAt.toISOString()}"`).join('\n');
+  }
+
+  res.setHeader('Content-Type', 'text/csv');
+  res.setHeader('Content-Disposition', `attachment; filename="radds-${type}-report.csv"`);
+  res.send(csv);
+});
+
+// Validated CSV Import (Preview + Commit for CMS Sections or Ads)
+router.post('/csv/import', requireRole('ADMIN'), async (req, res) => {
+  const { target = 'ads', csvText, confirm = false } = req.body as {
+    target?: 'ads' | 'sections';
+    csvText?: string;
+    confirm?: boolean;
+  };
+  if (!csvText) return res.status(400).json({ error: 'CSV_TEXT_REQUIRED' });
+
+  const lines = csvText.trim().split(/\r?\n/).filter(Boolean);
+  if (lines.length < 2) return res.status(400).json({ error: 'EMPTY_CSV' });
+
+  const headers = lines[0].split(',').map((h) => h.trim().replace(/^"|"$/g, ''));
+  const required = target === 'ads' ? ['title', 'mediaUrl', 'destinationUrl'] : ['sectionKey', 'title'];
+  const missing = required.filter((r) => !headers.includes(r));
+  if (missing.length > 0) {
+    return res.status(400).json({ error: 'INVALID_CSV_HEADERS', missing });
+  }
+
+  const parsedRows = lines.slice(1).map((line) => {
+    const vals = line.split(',').map((v) => v.trim().replace(/^"|"$/g, ''));
+    const obj: Record<string, string> = {};
+    headers.forEach((h, i) => { obj[h] = vals[i] || ''; });
+    return obj;
+  });
+
+  if (!confirm) {
+    return res.json({ preview: true, count: parsedRows.length, headers, rows: parsedRows.slice(0, 20) });
+  }
+
+  let imported = 0;
+  for (const row of parsedRows) {
+    if (target === 'ads' && row.title && row.mediaUrl && row.destinationUrl) {
+      await prisma.advertisement.create({
+        data: {
+          title: row.title,
+          description: row.description || row.title,
+          mediaUrl: row.mediaUrl,
+          destinationUrl: row.destinationUrl,
+          placement: row.placement || 'CREATOR_HUB_BAR',
+          budgetInr: Number(row.budgetInr || 1000),
+          status: 'ACTIVE',
+        },
+      });
+      imported++;
+    } else if (target === 'sections' && row.sectionKey && row.title) {
+      await prisma.websiteSection.upsert({
+        where: { sectionKey: row.sectionKey },
+        update: { title: row.title, description: row.description || null },
+        create: { sectionKey: row.sectionKey, title: row.title, description: row.description || null },
+      });
+      imported++;
+    }
+  }
+
+  await writeAuditLog({ actorId: req.user!.id, action: 'CSV_IMPORT_COMMITTED', entity: target, entityId: String(imported) });
+  res.json({ imported });
 });
 
 export default router;

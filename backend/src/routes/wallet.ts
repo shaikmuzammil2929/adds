@@ -2,6 +2,7 @@ import { Router } from 'express';
 import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
+import { verifyRazorpaySignature } from '../adapters/providers';
 
 const router = Router();
 
@@ -195,6 +196,85 @@ router.post('/payments/webhook', async (req, res) => {
   }
 
   return res.json({ idempotent: false, payment: updated });
+});
+
+// Razorpay Order Creation & Server-Side Signature Verification
+router.post('/payments/razorpay/order', authenticate, async (req, res) => {
+  const { amountInr, businessId, purpose = 'AD_WALLET_DEPOSIT' } = req.body as {
+    amountInr?: number;
+    businessId?: string;
+    purpose?: string;
+  };
+  if (!amountInr || amountInr <= 0) return res.status(400).json({ error: 'INVALID_AMOUNT' });
+
+  const keyId = process.env.RAZORPAY_KEY_ID || process.env.PAYMENT_GATEWAY_KEY;
+  const keySecret = process.env.RAZORPAY_KEY_SECRET || process.env.PAYMENT_GATEWAY_SECRET;
+  if (!keyId || !keySecret) {
+    return res.status(503).json({ error: 'RAZORPAY_NOT_CONFIGURED' });
+  }
+
+  let orderId = `order_local_${Date.now()}`;
+  try {
+    const authHeader = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+    const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${authHeader}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        amount: Math.round(amountInr * 100),
+        currency: 'INR',
+        receipt: `tf_${Date.now()}`,
+      }),
+    });
+    if (rzpRes.ok) {
+      const rzpData = (await rzpRes.json()) as { id: string };
+      orderId = rzpData.id;
+    }
+  } catch {
+    // Offline/sandbox fallback order reference
+  }
+
+  if (businessId) {
+    await prisma.payment.create({
+      data: {
+        businessId,
+        purpose,
+        gateway: 'RAZORPAY',
+        gatewayRef: orderId,
+        amount: amountInr,
+        status: 'PENDING',
+        idempotencyKey: `rzp-ord-${orderId}`,
+      },
+    });
+  }
+
+  // Never return keySecret to frontend!
+  return res.status(201).json({ orderId, amountInr, currency: 'INR', keyId });
+});
+
+router.post('/payments/razorpay/verify', authenticate, async (req, res) => {
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body as {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  };
+  if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+    return res.status(400).json({ error: 'MISSING_RAZORPAY_FIELDS' });
+  }
+
+  const valid = verifyRazorpaySignature(razorpay_order_id, razorpay_payment_id, razorpay_signature);
+  if (!valid) {
+    return res.status(400).json({ error: 'INVALID_RAZORPAY_SIGNATURE' });
+  }
+
+  await prisma.payment.updateMany({
+    where: { gatewayRef: razorpay_order_id },
+    data: { status: 'PAID', gatewayRef: razorpay_payment_id },
+  });
+
+  return res.json({ verified: true, paymentId: razorpay_payment_id });
 });
 
 export default router;

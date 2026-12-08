@@ -740,3 +740,62 @@ model AdWalletEntry {
   createdAt      DateTime @default(now())
   business       Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
 }
+
+// ==========================================
+// CMS, MEDIA LIBRARY & LIVE SESSIONS
+// ==========================================
+model WebsiteSection {
+  id           String   @id @default(cuid())
+  sectionKey   String   @unique // hero, live_activity, trending_challenges, explore_banner, footer_cta
+  title        String
+  subtitle     String?
+  description  String?
+  buttonText   String?
+  buttonUrl    String?
+  imageUrl     String?
+  videoUrl     String?
+  displayOrder Int      @default(0)
+  isEnabled    Boolean  @default(true)
+  isPublished  Boolean  @default(true)
+  version      Int      @default(1)
+  updatedAt    DateTime @updatedAt
+  createdAt    DateTime @default(now())
+  versions     WebsiteSectionVersion[]
+}
+
+model WebsiteSectionVersion {
+  id           String   @id @default(cuid())
+  sectionId    String
+  version      Int
+  snapshotJson String
+  actorId      String
+  createdAt    DateTime @default(now())
+  section      WebsiteSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+}
+
+model MediaAsset {
+  id              String   @id @default(cuid())
+  title           String
+  altText         String?
+  mediaType       String   @default("IMAGE") // IMAGE, VIDEO
+  sectionKey      String   @default("general")
+  aspectRatio     String   @default("9:16")
+  fileSizeBytes   Int      @default(0)
+  storageProvider String   @default("AWS_S3") // AWS_S3, AZURE_BLOB, LOCAL
+  storageKey      String
+  url             String
+  thumbnailUrl    String?
+  uploadedById    String?
+  createdAt       DateTime @default(now())
+}
+
+model LiveSession {
+  id          String    @id @default(cuid())
+  hostUserId  String
+  title       String
+  status      String    @default("ACTIVE") // ACTIVE, ENDED, TERMINATED
+  viewerCount Int       @default(0)
+  peakViewers Int       @default(0)
+  startedAt   DateTime  @default(now())
+  endedAt     DateTime?
+}

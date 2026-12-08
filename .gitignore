@@ -5,6 +5,11 @@ dist/
 build/
 *.log
 .env
+.env.*
+!.env.example
+*.pem
+*accessKeys*.csv
+*rzp-key*.csv
 backend/prisma/dev.db
 backend/prisma/dev.db-journal
 backend/uploads/
