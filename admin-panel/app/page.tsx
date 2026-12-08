@@ -7,7 +7,7 @@ import {
   CreditCard, FileBarChart2, FileSpreadsheet, ShieldCheck, Plug, Settings,
   History, LogOut, Search, Download, Menu, X, Upload, Trash2, Eye, RotateCcw,
 } from 'lucide-react';
-import { adminFetch, API_URL } from '../lib/api';
+import { adminFetch, API_URL, getApiUrl } from '../lib/api';
 
 const MODULES = [
   { key: 'dashboard', label: 'Dashboard (20 KPIs)', icon: LayoutDashboard },
@@ -39,6 +39,8 @@ export default function AdminPanelPage() {
   const [token, setToken] = useState<string | null>(null);
   const [email, setEmail] = useState('admin@ticketfree.app');
   const [password, setPassword] = useState('TicketFree@2026');
+  const [apiUrlInput, setApiUrlInput] = useState(API_URL);
+  const [showApiConfig, setShowApiConfig] = useState(false);
   const [authError, setAuthError] = useState('');
   const [active, setActive] = useState<ModuleKey>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -68,6 +70,7 @@ export default function AdminPanelPage() {
   useEffect(() => {
     const saved = localStorage.getItem('tf_admin_token');
     if (saved) setToken(saved);
+    setApiUrlInput(getApiUrl());
   }, []);
 
   const loadAll = async () => {
@@ -111,6 +114,9 @@ export default function AdminPanelPage() {
     e.preventDefault();
     setAuthError('');
     try {
+      if (apiUrlInput.trim()) {
+        localStorage.setItem('tf_admin_api_url', apiUrlInput.trim().replace(/\/+$/, ''));
+      }
       const res = await adminFetch('/auth/login', {
         method: 'POST',
         body: JSON.stringify({ identifier: email, password }),
@@ -179,6 +185,17 @@ export default function AdminPanelPage() {
           {authError && <div className="p-3 rounded-lg bg-red-500/20 text-xs text-red-200">{authError}</div>}
           <input className="w-full bg-tfSecondary border border-purple-500/30 rounded-xl px-4 py-3 text-sm" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Admin Email" />
           <input type="password" className="w-full bg-tfSecondary border border-purple-500/30 rounded-xl px-4 py-3 text-sm" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" />
+          <div className="text-right">
+            <button type="button" onClick={() => setShowApiConfig((v) => !v)} className="text-[11px] text-[#B8B3CE] hover:text-white underline">
+              {showApiConfig ? 'Hide Backend API URL' : `Backend API: ${apiUrlInput}`}
+            </button>
+          </div>
+          {showApiConfig && (
+            <div className="space-y-1">
+              <label className="text-[11px] text-[#B8B3CE]">Backend API URL (must include /api/v1)</label>
+              <input className="w-full bg-tfSecondary border border-purple-500/30 rounded-xl px-3 py-2 text-xs" value={apiUrlInput} onChange={(e) => setApiUrlInput(e.target.value)} placeholder="http://localhost:4000/api/v1" />
+            </div>
+          )}
           <button type="submit" className="w-full py-3 rounded-xl font-bold bg-gradient-to-r from-tfPurple to-tfPink">
             Sign In to Admin Panel
           </button>
