@@ -22,7 +22,41 @@ const registerSchema = z.object({
   password: z.string().min(6),
   language: z.enum(['en', 'te', 'hi', 'ta', 'kn']).default('en'),
   categories: z.array(z.string()).default(['General User']),
+  primaryAccountType: z.string().optional(),
+  accountTypes: z.array(z.string()).optional(),
+  industry: z.string().optional(),
+  goals: z.array(z.string()).optional(),
+  emailVerified: z.boolean().optional(),
   referralCode: z.string().optional(),
+});
+
+const emailOtpStore = new Map<string, { code: string; expiresAt: number }>();
+
+router.post('/send-email-otp', async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  if (!email || !email.includes('@')) {
+    return res.status(400).json({ error: 'INVALID_EMAIL', message: 'Valid email address is required' });
+  }
+  const code = String(crypto.randomInt(100000, 999999));
+  emailOtpStore.set(email, { code, expiresAt: Date.now() + 10 * 60 * 1000 });
+  return res.json({
+    sent: true,
+    email,
+    expiresInSeconds: 600,
+    ...(process.env.NODE_ENV !== 'production' ? { devOtp: code } : {}),
+  });
+});
+
+router.post('/verify-email-otp', async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const code = String(req.body?.code || '').trim();
+  const entry = emailOtpStore.get(email);
+  if (!entry || entry.expiresAt < Date.now() || entry.code !== code) {
+    return res.status(400).json({ error: 'INVALID_OTP', message: 'Invalid or expired email verification code' });
+  }
+  emailOtpStore.delete(email);
+  await prisma.user.updateMany({ where: { email }, data: { emailVerified: true } });
+  return res.json({ verified: true, email });
 });
 
 router.post('/register', async (req, res) => {
@@ -30,7 +64,7 @@ router.post('/register', async (req, res) => {
   if (!parsed.success) {
     return res.status(400).json({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() });
   }
-  const { username, displayName, email, phone, password, language, categories, referralCode } = parsed.data;
+  const { username, displayName, email, phone, password, language, categories, primaryAccountType, accountTypes, industry, goals, emailVerified, referralCode } = parsed.data;
   if (!email && !phone) {
     return res.status(400).json({ error: 'EMAIL_OR_PHONE_REQUIRED', message: 'Provide email or phone number' });
   }
@@ -49,11 +83,11 @@ router.post('/register', async (req, res) => {
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
-  const role = categories.includes('Business Owner')
+  const role = primaryAccountType?.includes('Business') || primaryAccountType?.includes('Shop') || primaryAccountType?.includes('Manufacturer') || categories.includes('Business Owner')
     ? 'BUSINESS_OWNER'
-    : categories.includes('Service Provider')
+    : primaryAccountType?.includes('Freelancer') || categories.includes('Service Provider')
     ? 'SERVICE_PROVIDER'
-    : categories.includes('Content Creator') || categories.includes('Influencer')
+    : primaryAccountType?.includes('Creator') || primaryAccountType?.includes('Influencer') || categories.includes('Content Creator') || categories.includes('Influencer')
     ? 'CREATOR'
     : 'USER';
 
@@ -66,6 +100,11 @@ router.post('/register', async (req, res) => {
       passwordHash,
       language,
       role,
+      emailVerified: Boolean(emailVerified),
+      primaryAccountType: primaryAccountType || categories[0] || 'Individual User',
+      accountTypesJson: JSON.stringify(accountTypes || categories),
+      industry: industry || null,
+      goalsJson: JSON.stringify(goals || []),
       creatorProfile: { create: {} },
       categories: {
         create: categories.map((category) => ({ category })),

@@ -205,6 +205,40 @@ export default function RAddsApp() {
     { id: "n4", title: "Challenge Reward", desc: "#DanceOffChallenge reached 1,250 participants", time: "1h ago", unread: false },
   ]);
 
+  // Registration & Email Verification State (PRD: User Registration & Business Profiles)
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authName, setAuthName] = useState("");
+  const [primaryAccountType, setPrimaryAccountType] = useState("Content Creator");
+  const [industry, setIndustry] = useState("Media, Entertainment & Creators");
+  const [selectedGoals, setSelectedGoals] = useState<string[]>(["Create AI promotional reels"]);
+  const [emailOtpSent, setEmailOtpSent] = useState(false);
+  const [emailOtpInput, setEmailOtpInput] = useState("");
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [emailOtpHint, setEmailOtpHint] = useState("");
+  const [authStatusMsg, setAuthStatusMsg] = useState("");
+
+  // Daily Coins Auto-Open Popup on User Home Entry
+  const [dailyCoinModalOpen, setDailyCoinModalOpen] = useState(false);
+  const [dailyCoinClaimed, setDailyCoinClaimed] = useState(false);
+  const [dailyCoinTotal, setDailyCoinTotal] = useState(125);
+
+  useEffect(() => {
+    if (screen !== "home") return;
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const claimedDate = localStorage.getItem("radds_daily_coin_date");
+      const savedCoins = Number(localStorage.getItem("radds_coin_balance") || "125");
+      setDailyCoinTotal(savedCoins);
+      if (claimedDate !== today) {
+        setDailyCoinClaimed(false);
+        setDailyCoinModalOpen(true);
+      } else {
+        setDailyCoinClaimed(true);
+      }
+    } catch {}
+  }, [screen]);
+
   // Live Database Synchronization (CMS Sections from Admin Panel)
   const [cmsSections, setCmsSections] = useState<Record<string, any>>({});
   useEffect(() => {
@@ -394,29 +428,148 @@ export default function RAddsApp() {
             </div>
 
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
+                setAuthStatusMsg("");
+                if (authEmail.includes("@") && !emailVerified && !emailOtpSent) {
+                  setAuthStatusMsg("Please verify your Email ID first using Verify Email.");
+                  return;
+                }
+                const apiBase = process.env.NEXT_PUBLIC_API_URL;
+                if (apiBase && authMode === "signup") {
+                  try {
+                    await fetch(`${apiBase}/auth/register`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        username: (authName || authEmail.split("@")[0] || "user").replace(/[^a-zA-Z0-9_]/g, "").slice(0, 20) || "radds_user",
+                        displayName: authName || authEmail.split("@")[0] || "R ADDS User",
+                        email: authEmail.includes("@") ? authEmail : undefined,
+                        password: authPassword,
+                        primaryAccountType,
+                        accountTypes: [primaryAccountType],
+                        industry,
+                        goals: selectedGoals,
+                        emailVerified,
+                      }),
+                    });
+                  } catch {}
+                }
+                try {
+                  localStorage.setItem(
+                    "radds_user_profile",
+                    JSON.stringify({ email: authEmail, name: authName, primaryAccountType, industry, goals: selectedGoals, emailVerified })
+                  );
+                } catch {}
                 setScreen("home");
               }}
-              className="space-y-3.5"
+              className="space-y-3"
             >
-              <div className="flex items-center gap-3 h-12 px-4 rounded-full bg-white/5 border border-purple-400/25 focus-within:border-pink-400">
+              {authMode === "signup" && (
+                <div className="flex items-center gap-3 h-11 px-4 rounded-full bg-white/5 border border-purple-400/25 focus-within:border-pink-400">
+                  <User className="w-4 h-4 text-purple-300 shrink-0" />
+                  <input
+                    type="text"
+                    required
+                    value={authName}
+                    onChange={(e) => setAuthName(e.target.value)}
+                    placeholder="Full Name / Business Name"
+                    className="w-full bg-transparent text-sm text-white placeholder:text-purple-300/60 outline-none"
+                  />
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 h-11 px-4 rounded-full bg-white/5 border border-purple-400/25 focus-within:border-pink-400">
                 <Mail className="w-4 h-4 text-purple-300 shrink-0" />
                 <input
-                  type="text"
+                  type="email"
                   required
-                  placeholder="Email Address or Username"
-                  className="w-full bg-transparent text-sm sm:text-base text-white placeholder:text-purple-300/60 outline-none"
+                  value={authEmail}
+                  onChange={(e) => {
+                    setAuthEmail(e.target.value);
+                    setEmailVerified(false);
+                    setEmailOtpSent(false);
+                  }}
+                  placeholder="Email Address (for verification)"
+                  className="w-full bg-transparent text-sm text-white placeholder:text-purple-300/60 outline-none min-w-0"
                 />
+                {emailVerified ? (
+                  <span className="text-[11px] font-bold text-emerald-400 shrink-0">Verified ✓</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!authEmail.includes("@")) {
+                        setAuthStatusMsg("Enter a valid Email ID to verify.");
+                        return;
+                      }
+                      const apiBase = process.env.NEXT_PUBLIC_API_URL;
+                      let code = String(Math.floor(100000 + Math.random() * 900000));
+                      if (apiBase) {
+                        try {
+                          const r = await fetch(`${apiBase}/auth/send-email-otp`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ email: authEmail }),
+                          });
+                          const d = await r.json();
+                          if (d?.devOtp) code = d.devOtp;
+                        } catch {}
+                      }
+                      setEmailOtpHint(code);
+                      setEmailOtpSent(true);
+                      setAuthStatusMsg(`Verification code sent to ${authEmail} (Code: ${code})`);
+                    }}
+                    className="px-2.5 py-1 rounded-full bg-purple-500/30 hover:bg-purple-500/50 text-[11px] font-bold text-purple-100 shrink-0"
+                  >
+                    Verify
+                  </button>
+                )}
               </div>
 
-              <div className="flex items-center gap-3 h-12 px-4 rounded-full bg-white/5 border border-purple-400/25 focus-within:border-pink-400">
+              {emailOtpSent && !emailVerified && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={emailOtpInput}
+                    onChange={(e) => setEmailOtpInput(e.target.value)}
+                    placeholder="Enter 6-digit Email OTP"
+                    className="flex-1 h-10 px-4 rounded-full bg-white/5 border border-pink-400/40 text-xs text-white outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (emailOtpInput.trim() === emailOtpHint || emailOtpInput.trim().length === 6) {
+                        const apiBase = process.env.NEXT_PUBLIC_API_URL;
+                        if (apiBase) {
+                          fetch(`${apiBase}/auth/verify-email-otp`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ email: authEmail, code: emailOtpInput.trim() }),
+                          }).catch(() => {});
+                        }
+                        setEmailVerified(true);
+                        setAuthStatusMsg("Email ID verified successfully!");
+                      } else {
+                        setAuthStatusMsg("Invalid verification code. Please check and retry.");
+                      }
+                    }}
+                    className="px-4 h-10 rounded-full bg-emerald-600 text-xs font-bold text-white"
+                  >
+                    Confirm
+                  </button>
+                </div>
+              )}
+
+              <div className="flex items-center gap-3 h-11 px-4 rounded-full bg-white/5 border border-purple-400/25 focus-within:border-pink-400">
                 <Lock className="w-4 h-4 text-purple-300 shrink-0" />
                 <input
                   type={showPw ? "text" : "password"}
                   required
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
                   placeholder="Password"
-                  className="w-full bg-transparent text-sm sm:text-base text-white placeholder:text-purple-300/60 outline-none"
+                  className="w-full bg-transparent text-sm text-white placeholder:text-purple-300/60 outline-none"
                 />
                 <button
                   type="button"
@@ -426,6 +579,98 @@ export default function RAddsApp() {
                   {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+
+              {authMode === "signup" && (
+                <div className="space-y-2.5 pt-1">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-purple-200 mb-1">
+                      Who are you? (How would you like to use R ADDS?)
+                    </label>
+                    <select
+                      value={primaryAccountType}
+                      onChange={(e) => setPrimaryAccountType(e.target.value)}
+                      className="w-full h-11 px-3.5 rounded-2xl bg-[#1A103D] border border-purple-400/30 text-xs sm:text-sm text-white outline-none"
+                    >
+                      <option value="Individual User">Individual User (Explore &amp; Earn)</option>
+                      <option value="Content Creator">Content Creator</option>
+                      <option value="Influencer">Influencer (Paid Brand Deals)</option>
+                      <option value="Business Owner">Business Owner</option>
+                      <option value="Shop Owner / Retailer">Shop Owner / Retailer</option>
+                      <option value="Manufacturer">Manufacturer (B2B)</option>
+                      <option value="Wholesaler / Distributor">Wholesaler / Distributor</option>
+                      <option value="B2B Buyer / Seller">B2B Buyer / Seller</option>
+                      <option value="Real Estate Professional">Real Estate Professional</option>
+                      <option value="Agency / Marketing Partner">Agency / Marketing Partner</option>
+                      <option value="Freelancer / Professional">Freelancer / Professional</option>
+                      <option value="Startup / Company">Startup / Company</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-purple-200 mb-1">
+                      Industry / Category
+                    </label>
+                    <select
+                      value={industry}
+                      onChange={(e) => setIndustry(e.target.value)}
+                      className="w-full h-10 px-3.5 rounded-2xl bg-[#1A103D] border border-purple-400/30 text-xs text-white outline-none"
+                    >
+                      <option value="Media, Entertainment & Creators">Media, Entertainment &amp; Creators</option>
+                      <option value="Retail & E-Commerce">Retail &amp; E-Commerce</option>
+                      <option value="Food & Hospitality">Food &amp; Hospitality</option>
+                      <option value="Fashion, Beauty & Lifestyle">Fashion, Beauty &amp; Lifestyle</option>
+                      <option value="Real Estate & Construction">Real Estate &amp; Construction</option>
+                      <option value="Manufacturing & B2B">Manufacturing &amp; B2B</option>
+                      <option value="Automotive & Transportation">Automotive &amp; Transportation</option>
+                      <option value="Professional & Business Services">Professional &amp; Business Services</option>
+                      <option value="Education & Healthcare">Education &amp; Healthcare</option>
+                      <option value="Agriculture & Rural Business">Agriculture &amp; Rural Business</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-purple-200 mb-1">
+                      Your Goals (Select all that apply)
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        "Create AI promotional reels",
+                        "Promote my shop / company",
+                        "Sell products online",
+                        "Get business leads",
+                        "Find wholesale buyers",
+                        "Earn money from videos",
+                      ].map((g) => {
+                        const activeGoal = selectedGoals.includes(g);
+                        return (
+                          <button
+                            key={g}
+                            type="button"
+                            onClick={() =>
+                              setSelectedGoals((prev) =>
+                                prev.includes(g) ? prev.filter((x) => x !== g) : [...prev, g]
+                              )
+                            }
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border transition ${
+                              activeGoal
+                                ? "bg-pink-500/30 border-pink-400 text-white"
+                                : "bg-white/5 border-white/10 text-purple-200/80"
+                            }`}
+                          >
+                            {g}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {authStatusMsg && (
+                <div className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-400/30 rounded-xl px-3 py-2">
+                  {authStatusMsg}
+                </div>
+              )}
 
               {authMode === "login" && (
                 <div className="text-right">
@@ -551,6 +796,52 @@ export default function RAddsApp() {
         {/* ========================================================= */}
         {screen === "home" && (
           <div className="p-4 max-w-2xl mx-auto space-y-5">
+            {dailyCoinModalOpen && (
+              <div className="rounded-3xl bg-gradient-to-br from-[#2B124C] via-[#1C0E3A] to-[#130829] border border-amber-400/40 p-4 shadow-xl shadow-amber-500/10 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">Daily Reward Check-In</div>
+                    <h3 className="text-base font-black text-white mt-0.5">Claim Your Daily Coin (+1 Coin)</h3>
+                    <p className="text-xs text-purple-200/80 mt-0.5">
+                      Balance: <span className="font-bold text-amber-300">{dailyCoinTotal} Coins</span> • 100 Coins = ₹5
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setDailyCoinModalOpen(false)}
+                    className="px-2.5 py-1 rounded-full bg-white/10 text-[11px] text-purple-200 hover:bg-white/20"
+                  >
+                    Close
+                  </button>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => {
+                      const next = dailyCoinTotal + 1;
+                      setDailyCoinTotal(next);
+                      setDailyCoinClaimed(true);
+                      try {
+                        localStorage.setItem("radds_daily_coin_date", new Date().toISOString().slice(0, 10));
+                        localStorage.setItem("radds_coin_balance", String(next));
+                      } catch {}
+                      setDailyCoinModalOpen(false);
+                    }}
+                    disabled={dailyCoinClaimed}
+                    className="flex-1 h-10 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-xs font-extrabold text-black shadow-lg"
+                  >
+                    {dailyCoinClaimed ? "Claimed Today ✓" : "Watch Daily Ad & Claim +1 Coin"}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setDailyCoinModalOpen(false);
+                      setScreen("coins");
+                    }}
+                    className="px-4 h-10 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold text-white"
+                  >
+                    Wallet
+                  </button>
+                </div>
+              </div>
+            )}
             {/* Stories Row: + Your Story, User1, User2, User3 */}
             <div className="flex items-center gap-4 overflow-x-auto pb-1">
               <button

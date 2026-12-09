@@ -165,4 +165,44 @@ router.get('/orders/me', authenticate, async (req, res) => {
   res.json({ items: orders });
 });
 
+const SHOP_SUBSCRIPTION_PLANS = [
+  { code: 'MONTHLY_50', name: 'Monthly Local Shop Listing', amountInr: 50, durationDays: 30, badge: 'Popular' },
+  { code: 'QUARTERLY_140', name: 'Quarterly Shop Listing (3 Months)', amountInr: 140, durationDays: 90, badge: 'Save ₹10' },
+  { code: 'YEARLY_500', name: 'Annual Shop Listing (12 Months)', amountInr: 500, durationDays: 365, badge: 'Best Value' },
+];
+
+router.get('/subscription/plans', (_req, res) => {
+  res.json({ items: SHOP_SUBSCRIPTION_PLANS });
+});
+
+router.get('/subscription/status', authenticate, async (req, res) => {
+  const active = await prisma.shopSubscription.findFirst({
+    where: { userId: req.user!.id, status: 'ACTIVE', expiresAt: { gt: new Date() } },
+    orderBy: { expiresAt: 'desc' },
+  });
+  res.json({ subscribed: Boolean(active), subscription: active });
+});
+
+router.post('/subscription/subscribe', authenticate, async (req, res) => {
+  const planCode = String(req.body?.planCode || 'MONTHLY_50');
+  const plan = SHOP_SUBSCRIPTION_PLANS.find((p) => p.code === planCode) || SHOP_SUBSCRIPTION_PLANS[0];
+  const startsAt = new Date();
+  const expiresAt = new Date(startsAt.getTime() + plan.durationDays * 24 * 60 * 60 * 1000);
+
+  const sub = await prisma.shopSubscription.create({
+    data: {
+      userId: req.user!.id,
+      shopId: req.body?.shopId ? String(req.body.shopId) : null,
+      planCode: plan.code,
+      amountInr: plan.amountInr,
+      status: 'ACTIVE',
+      paymentRef: String(req.body?.paymentRef || `SUB-${Date.now()}`),
+      startsAt,
+      expiresAt,
+    },
+  });
+
+  res.status(201).json({ subscribed: true, subscription: sub });
+});
+
 export default router;

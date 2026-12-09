@@ -20,6 +20,11 @@ model User {
   role                String   @default("USER") // GUEST, USER, CREATOR, INFLUENCER, BUSINESS_OWNER, SERVICE_PROVIDER, MODERATOR, FINANCE_ADMIN, ADMIN
   status              String   @default("ACTIVE") // ACTIVE, SUSPENDED, BANNED, DELETION_REQUESTED
   isVerified          Boolean  @default(false)
+  emailVerified       Boolean  @default(false)
+  primaryAccountType  String?
+  accountTypesJson    String?
+  industry            String?
+  goalsJson           String?
   locationCity        String?
   privacySettings     String   @default("{\"allowMessages\":\"EVERYONE\",\"showSaved\":false}")
   notificationPrefs   String   @default("{\"push\":true,\"email\":true,\"campaigns\":true}")
@@ -54,6 +59,8 @@ model User {
   monthlyStatements   MonthlyCreatorStatement[]
   cartItems           CartItem[]
   shopOrders          ShopOrder[]
+  shopSubscriptions   ShopSubscription[]
+  adPackageOrders     AdPackageOrder[]
 }
 
 model UserCategory {
@@ -798,4 +805,56 @@ model LiveSession {
   peakViewers Int       @default(0)
   startedAt   DateTime  @default(now())
   endedAt     DateTime?
+}
+
+model ShopSubscription {
+  id         String   @id @default(cuid())
+  userId     String
+  shopId     String?
+  planCode   String   @default("MONTHLY_50") // MONTHLY_50, QUARTERLY_140, YEARLY_500
+  amountInr  Int      @default(50)
+  status     String   @default("ACTIVE") // ACTIVE, EXPIRED, CANCELLED
+  paymentRef String?
+  startsAt   DateTime @default(now())
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AdPackage {
+  id               String           @id @default(cuid())
+  name             String
+  family           String           // IMAGE_PACK, VIDEO_PACK, PROMOTION_PACK, COMBO_PACK, B2B_PACK, REAL_ESTATE_PACK
+  tier             String           @default("Starter")
+  description      String?
+  deliverablesJson String           @default("[]")
+  turnaroundDays   Int              @default(3)
+  revisions        Int              @default(2)
+  productionFeeInr Int              @default(499)
+  adSpendInr       Int              @default(0)
+  isActive         Boolean          @default(true)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  orders           AdPackageOrder[]
+}
+
+model AdPackageOrder {
+  id               String     @id @default(cuid())
+  userId           String
+  packageId        String?
+  packageName      String
+  goal             String
+  businessName     String
+  targetLocation   String?
+  language         String     @default("English")
+  briefText        String?
+  assetsUrl        String?
+  productionFeeInr Int        @default(0)
+  adSpendInr       Int        @default(0)
+  totalInr         Int        @default(0)
+  status           String     @default("IN_PRODUCTION") // QUOTE_REQUESTED, AWAITING_PAYMENT, PAID, IN_PRODUCTION, CLIENT_REVIEW, APPROVED, LIVE, COMPLETED
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  user             User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  adPackage        AdPackage? @relation(fields: [packageId], references: [id], onDelete: SetNull)
 }

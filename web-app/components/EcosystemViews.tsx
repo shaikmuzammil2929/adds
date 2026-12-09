@@ -88,6 +88,36 @@ export function EcosystemViews({
   const [adWatching, setAdWatching] = useState(false);
   const [coinMsg, setCoinMsg] = useState("");
 
+  // Shop Listing Subscription State (₹50/mo, ₹140/qtr, ₹500/yr)
+  const [shopSub, setShopSub] = useState<{ planCode: string; amountInr: number; expiresAt: string } | null>(null);
+  const [selectedPlan, setSelectedPlan] = useState<"MONTHLY_50" | "QUARTERLY_140" | "YEARLY_500">("MONTHLY_50");
+
+  // Advertising Packages & Promotion Bundles State
+  const [adPackages] = useState([
+    { id: "pkg-1", name: "Image Pack — Starter", family: "IMAGE_PACK", tier: "Starter", deliverables: ["3 Static Posters", "Feed (1:1) & Story (9:16)", "2 Revisions"], turnaround: "2 days", prodFee: 499, adSpend: 0 },
+    { id: "pkg-2", name: "Video Pack — Single Promo Reel", family: "VIDEO_PACK", tier: "Single Reel", deliverables: ["1 Vertical Reel (9:16)", "Captions & CTA", "2 Revisions"], turnaround: "3 days", prodFee: 999, adSpend: 0 },
+    { id: "pkg-3", name: "Promotion Pack — Local Reach", family: "PROMOTION_PACK", tier: "Local Reach", deliverables: ["Campaign Setup", "7-Day Active Promotion", "Verified Report"], turnaround: "1 day", prodFee: 499, adSpend: 1000 },
+    { id: "pkg-4", name: "Combo Pack — Business Launch", family: "COMBO_PACK", tier: "Launch", deliverables: ["4 Image Creatives", "2 Short Reels", "7-Day Ad Campaign"], turnaround: "4 days", prodFee: 1499, adSpend: 1000 },
+    { id: "pkg-5", name: "B2B Pack — Dealer Connect", family: "B2B_PACK", tier: "Dealer Connect", deliverables: ["6 Catalogue Creatives", "1 B2B Video", "Lead Campaign"], turnaround: "5 days", prodFee: 2499, adSpend: 1500 },
+  ]);
+  const [pkgFamilyFilter, setPkgFamilyFilter] = useState("ALL");
+  const [selectedPkg, setSelectedPkg] = useState<any>(null);
+  const [briefForm, setBriefForm] = useState({ businessName: "", goal: "Brand Awareness", targetLocation: "Hyderabad", language: "English", briefText: "" });
+  const [bundleOrders, setBundleOrders] = useState<any[]>([]);
+
+  React.useEffect(() => {
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const savedCoins = localStorage.getItem("radds_coin_balance");
+      if (savedCoins) setCoins(Number(savedCoins));
+      if (localStorage.getItem("radds_daily_coin_date") === today) setCoinsToday(1);
+      const savedSub = localStorage.getItem("radds_shop_subscription");
+      if (savedSub) setShopSub(JSON.parse(savedSub));
+      const savedOrders = localStorage.getItem("radds_ad_bundle_orders");
+      if (savedOrders) setBundleOrders(JSON.parse(savedOrders));
+    } catch {}
+  }, []);
+
   // Wallet & Monetization State
   const [availableWallet, setAvailableWallet] = useState(2850);
   const [pendingWallet] = useState(500);
@@ -100,7 +130,7 @@ export function EcosystemViews({
   ]);
 
   // Creator Hub Challenges State
-  const [hubTab, setHubTab] = useState<"challenges" | "create">("challenges");
+  const [hubTab, setHubTab] = useState<"challenges" | "bundles" | "create">("challenges");
   const [joinedIds, setJoinedIds] = useState<Record<string, boolean>>({});
   const [challenges, setChallenges] = useState([
     {
@@ -186,7 +216,14 @@ export function EcosystemViews({
       setCoinMsg("Playing eligible rewarded ad... Please wait for completion.");
       setTimeout(() => {
         setAdWatching(false);
-        setCoins((c) => c + 1);
+        setCoins((c) => {
+          const next = c + 1;
+          try {
+            localStorage.setItem("radds_coin_balance", String(next));
+            localStorage.setItem("radds_daily_coin_date", new Date().toISOString().slice(0, 10));
+          } catch {}
+          return next;
+        });
         setCoinsToday(1);
         setCoinMsg("Verified completion! +1 Coin credited to your wallet.");
       }, 1500);
@@ -271,18 +308,24 @@ export function EcosystemViews({
             </button>
             <h2 className="text-xl font-black">Creator Hub</h2>
           </div>
-          <div className="flex gap-1.5 bg-white/5 p-1 rounded-full">
+          <div className="flex gap-1 bg-white/5 p-1 rounded-full">
             <button
               onClick={() => setHubTab("challenges")}
-              className={`px-3 py-1 rounded-full text-xs font-bold ${hubTab === "challenges" ? GRADIENT_BTN : "text-purple-200"}`}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${hubTab === "challenges" ? GRADIENT_BTN : "text-purple-200"}`}
             >
               Challenges
             </button>
             <button
-              onClick={() => setHubTab("create")}
-              className={`px-3 py-1 rounded-full text-xs font-bold ${hubTab === "create" ? GRADIENT_BTN : "text-purple-200"}`}
+              onClick={() => setHubTab("bundles")}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${hubTab === "bundles" ? GRADIENT_BTN : "text-purple-200"}`}
             >
-              + Brand Campaign
+              Ad Bundles
+            </button>
+            <button
+              onClick={() => setHubTab("create")}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${hubTab === "create" ? GRADIENT_BTN : "text-purple-200"}`}
+            >
+              + Campaign
             </button>
           </div>
         </div>
@@ -290,7 +333,132 @@ export function EcosystemViews({
         {/* Universal Non-Intrusive Ad Bar near Creator Hub */}
         <AdPromoBar />
 
-        {hubTab === "challenges" ? (
+        {hubTab === "bundles" ? (
+          <div className="space-y-4">
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {[
+                { id: "ALL", label: "All Bundles" },
+                { id: "IMAGE_PACK", label: "Image Packs" },
+                { id: "VIDEO_PACK", label: "Video Packs" },
+                { id: "PROMOTION_PACK", label: "Promotion" },
+                { id: "COMBO_PACK", label: "Combo" },
+                { id: "B2B_PACK", label: "B2B" },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => setPkgFamilyFilter(f.id)}
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold shrink-0 ${pkgFamilyFilter === f.id ? GRADIENT_BTN : GLASS_CARD}`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="space-y-3">
+              {adPackages
+                .filter((p) => pkgFamilyFilter === "ALL" || p.family === pkgFamilyFilter)
+                .map((p) => (
+                  <div key={p.id} className={`${GLASS_CARD} rounded-2xl p-4 space-y-2.5`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-pink-500/25 text-pink-200 font-bold">
+                          {p.tier} • {p.turnaround}
+                        </span>
+                        <h3 className="text-sm font-extrabold mt-1">{p.name}</h3>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-sm font-black text-emerald-400">₹{(p.prodFee + p.adSpend).toLocaleString()}</div>
+                        <div className="text-[10px] text-purple-300">Prod ₹{p.prodFee} + Ad ₹{p.adSpend}</div>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {p.deliverables.map((d: string) => (
+                        <span key={d} className="text-[10px] bg-white/5 px-2 py-0.5 rounded-md text-purple-200">{d}</span>
+                      ))}
+                    </div>
+                    <button
+                      onClick={() => setSelectedPkg(p)}
+                      className={`w-full h-9 rounded-full text-xs ${GRADIENT_BTN}`}
+                    >
+                      Select Bundle &amp; Submit Brief
+                    </button>
+                  </div>
+                ))}
+
+              <button
+                onClick={() => setSelectedPkg({ id: null, name: "Custom Promotion Bundle", prodFee: 0, adSpend: 0 })}
+                className="w-full py-3 rounded-2xl border border-dashed border-purple-400/50 text-xs font-bold text-purple-200 hover:bg-white/5"
+              >
+                + Build Custom Promotion Bundle (Request Quote)
+              </button>
+            </div>
+
+            {selectedPkg && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const order = {
+                    id: `ord-${Date.now()}`,
+                    packageName: selectedPkg.name,
+                    businessName: briefForm.businessName,
+                    goal: briefForm.goal,
+                    targetLocation: briefForm.targetLocation,
+                    totalInr: (selectedPkg.prodFee || 0) + (selectedPkg.adSpend || 0),
+                    status: selectedPkg.id ? "IN_PRODUCTION" : "QUOTE_REQUESTED",
+                  };
+                  const apiBase = process.env.NEXT_PUBLIC_API_URL;
+                  if (apiBase) {
+                    fetch(`${apiBase}/ads/orders`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ packageId: selectedPkg.id, ...briefForm }),
+                    }).catch(() => {});
+                  }
+                  const next = [order, ...bundleOrders];
+                  setBundleOrders(next);
+                  try { localStorage.setItem("radds_ad_bundle_orders", JSON.stringify(next)); } catch {}
+                  setSelectedPkg(null);
+                  setBriefForm({ businessName: "", goal: "Brand Awareness", targetLocation: "Hyderabad", language: "English", briefText: "" });
+                }}
+                className={`${GLASS_CARD} rounded-2xl p-4 space-y-2.5 text-xs border-pink-500/40`}
+              >
+                <div className="flex justify-between items-center">
+                  <span className="font-bold text-sm">Brief: {selectedPkg.name}</span>
+                  <button type="button" onClick={() => setSelectedPkg(null)} className="text-purple-300">Cancel</button>
+                </div>
+                <input required placeholder="Company / Brand / Shop Name" value={briefForm.businessName} onChange={(e) => setBriefForm({ ...briefForm, businessName: e.target.value })} className="w-full h-9 px-3 rounded-xl bg-white/5 border border-white/15 outline-none" />
+                <div className="grid grid-cols-2 gap-2">
+                  <select value={briefForm.goal} onChange={(e) => setBriefForm({ ...briefForm, goal: e.target.value })} className="h-9 px-2.5 rounded-xl bg-[#0E0722] border border-white/15">
+                    <option value="Brand Awareness">Brand Awareness</option>
+                    <option value="Product Sales">Product Sales</option>
+                    <option value="Enquiries / Leads">Enquiries / Leads</option>
+                    <option value="Store Visits">Store Visits</option>
+                  </select>
+                  <input placeholder="Target City / Area" value={briefForm.targetLocation} onChange={(e) => setBriefForm({ ...briefForm, targetLocation: e.target.value })} className="h-9 px-3 rounded-xl bg-white/5 border border-white/15 outline-none" />
+                </div>
+                <textarea required rows={2} placeholder="Describe offer, deliverables & target audience..." value={briefForm.briefText} onChange={(e) => setBriefForm({ ...briefForm, briefText: e.target.value })} className="w-full p-2.5 rounded-xl bg-white/5 border border-white/15 outline-none" />
+                <button type="submit" className={`w-full h-10 rounded-full font-bold ${GRADIENT_BTN}`}>
+                  {selectedPkg.id ? `Confirm Order (₹${selectedPkg.prodFee + selectedPkg.adSpend})` : "Submit Custom Quote Request"}
+                </button>
+              </form>
+            )}
+
+            {bundleOrders.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-xs font-bold text-purple-200">My Promotion Orders</div>
+                {bundleOrders.map((o) => (
+                  <div key={o.id} className={`${GLASS_CARD} p-3 rounded-xl flex justify-between items-center text-xs`}>
+                    <div>
+                      <div className="font-bold">{o.packageName}</div>
+                      <div className="text-[11px] text-purple-300">{o.businessName} • {o.goal} ({o.targetLocation})</div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">{o.status}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : hubTab === "challenges" ? (
           <div className="space-y-3">
             {challenges.map((ch) => {
               const joined = Boolean(joinedIds[ch.id]);
@@ -581,10 +749,76 @@ export function EcosystemViews({
         )}
 
         {shopTab === "myshop" && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              setProducts((prev) => [
+          <div className="space-y-4">
+            <div className={`${GLASS_CARD} rounded-2xl p-4 space-y-3 text-xs border-amber-400/30`}>
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="font-bold text-sm text-white">Local Shop Listing Subscription</div>
+                  <div className="text-[11px] text-purple-300">Required to list local shop products on R ADDS</div>
+                </div>
+                {shopSub && (
+                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
+                    Active ✓
+                  </span>
+                )}
+              </div>
+
+              {!shopSub ? (
+                <>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { code: "MONTHLY_50" as const, label: "Monthly", price: 50, days: 30 },
+                      { code: "QUARTERLY_140" as const, label: "Quarterly", price: 140, days: 90 },
+                      { code: "YEARLY_500" as const, label: "Yearly", price: 500, days: 365 },
+                    ].map((pl) => (
+                      <button
+                        key={pl.code}
+                        type="button"
+                        onClick={() => setSelectedPlan(pl.code)}
+                        className={`p-2.5 rounded-xl border text-center transition ${
+                          selectedPlan === pl.code ? "border-pink-400 bg-pink-500/20" : "border-white/10 bg-white/5"
+                        }`}
+                      >
+                        <div className="font-bold">{pl.label}</div>
+                        <div className="text-sm font-black text-amber-300">₹{pl.price}</div>
+                        <div className="text-[10px] text-purple-300">{pl.days} days</div>
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const planMap = { MONTHLY_50: { amountInr: 50, days: 30 }, QUARTERLY_140: { amountInr: 140, days: 90 }, YEARLY_500: { amountInr: 500, days: 365 } };
+                      const info = planMap[selectedPlan];
+                      const sub = {
+                        planCode: selectedPlan,
+                        amountInr: info.amountInr,
+                        expiresAt: new Date(Date.now() + info.days * 86400000).toISOString().slice(0, 10),
+                      };
+                      setShopSub(sub);
+                      try { localStorage.setItem("radds_shop_subscription", JSON.stringify(sub)); } catch {}
+                      setShopMsg(`Shop Listing Subscription activated (₹${info.amountInr})!`);
+                    }}
+                    className={`w-full h-10 rounded-full font-bold ${GRADIENT_BTN}`}
+                  >
+                    Pay &amp; Activate Listing Plan
+                  </button>
+                </>
+              ) : (
+                <div className="text-[11px] text-emerald-300">
+                  Plan: <span className="font-bold">{shopSub.planCode}</span> (₹{shopSub.amountInr}) • Valid until {shopSub.expiresAt}
+                </div>
+              )}
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!shopSub) {
+                  setShopMsg("Please activate the ₹50/month (or Quarterly/Yearly) Shop Listing Subscription above first.");
+                  return;
+                }
+                setProducts((prev) => [
                 {
                   id: String(Date.now()),
                   shop: "My R ADDS Shop",
@@ -625,6 +859,7 @@ export function EcosystemViews({
               </a>
             </div>
           </form>
+          </div>
         )}
 
         {shopTab === "cart" && (

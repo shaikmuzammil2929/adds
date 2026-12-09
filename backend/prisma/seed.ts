@@ -180,6 +180,82 @@ async function main() {
     });
   }
 
+  const photoStoryCount = await prisma.video.count({ where: { mediaType: { in: ['PHOTO', 'STORY'] } } });
+  if (photoStoryCount === 0) {
+    await prisma.video.createMany({
+      data: [
+        {
+          creatorId: emma.id,
+          title: 'Studio Portrait Shoot',
+          caption: 'Creator Hub featured photography session',
+          category: 'Photography',
+          mediaType: 'PHOTO',
+          playbackUrl: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=600',
+          thumbnailUrl: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=600',
+          durationSec: 0,
+          hashtags: '#photography #creatorhub #radds',
+          locationName: 'Bangalore, India',
+          rawViews: 4200,
+          verifiedViews: 3980,
+          likesCount: 640,
+          commentsCount: 22,
+          sharesCount: 45,
+        },
+        {
+          creatorId: creator.id,
+          title: 'Backstage Acoustic Night',
+          caption: 'Live indie music highlights & behind the scenes',
+          category: 'Music',
+          mediaType: 'PHOTO',
+          playbackUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600',
+          thumbnailUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600',
+          durationSec: 0,
+          hashtags: '#music #live #radds',
+          locationName: 'Mumbai, India',
+          rawViews: 3150,
+          verifiedViews: 2900,
+          likesCount: 420,
+          commentsCount: 18,
+          sharesCount: 28,
+        },
+        {
+          creatorId: creator.id,
+          title: '24h Creator Challenge Story',
+          caption: 'Join today for bonus daily coins!',
+          category: 'Challenge',
+          mediaType: 'STORY',
+          playbackUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=600',
+          thumbnailUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=600',
+          durationSec: 15,
+          hashtags: '#story #challenge #radds',
+          locationName: 'Mumbai, India',
+          rawViews: 6100,
+          verifiedViews: 5800,
+          likesCount: 810,
+          commentsCount: 31,
+          sharesCount: 64,
+        },
+        {
+          creatorId: bizOwner.id,
+          title: 'Festival Flash Offer Story',
+          caption: 'Limited 24h brand promo on R ADDS',
+          category: 'Business',
+          mediaType: 'STORY',
+          playbackUrl: 'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?w=600',
+          thumbnailUrl: 'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?w=600',
+          durationSec: 15,
+          hashtags: '#offer #brand #radds',
+          locationName: 'Hyderabad, India',
+          rawViews: 4900,
+          verifiedViews: 4510,
+          likesCount: 530,
+          commentsCount: 19,
+          sharesCount: 39,
+        },
+      ],
+    });
+  }
+
   // 4. Verified Businesses & Local Listings (Mumbai, Hyderabad, Bangalore)
   let business = await prisma.business.findFirst({ where: { ownerUserId: bizOwner.id } });
   if (!business) {
