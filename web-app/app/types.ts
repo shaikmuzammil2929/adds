@@ -20,7 +20,12 @@ export type ScreenId =
   | "creatorHub"
   | "earnings"
   | "coins"
-  | "shop";
+  | "shop"
+  | "affiliate"
+  | "aiStudio"
+  | "promotions"
+  | "influencerHub"
+  | "businessHub";
 
 export const GLASS_CARD =
   "bg-[#160C35]/75 backdrop-blur-xl border border-purple-400/25 shadow-[0_8px_32px_rgba(124,58,237,0.18)]";

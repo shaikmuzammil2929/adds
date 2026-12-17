@@ -47,6 +47,7 @@ import { MessagesViews } from "../components/MessagesViews";
 import { ProfileViews } from "../components/ProfileViews";
 import { ReelsFeedView } from "../components/ReelsFeedView";
 import { AdPromoBar, EcosystemViews } from "../components/EcosystemViews";
+import { GrowthHubViews } from "../components/GrowthHubViews";
 
 export default function RAddsApp() {
   const [screen, setScreen] = useState<ScreenId>("splash");
@@ -906,6 +907,112 @@ export default function RAddsApp() {
               <button onClick={() => setScreen("shop")} className={`${GLASS_CARD} py-2.5 rounded-xl text-center text-sky-300 hover:border-sky-400/50`}>Shop</button>
             </div>
 
+            {/* 1. AFFILIATE MARKETING BANNER (image copy 35.png) */}
+            <div className="rounded-3xl p-4 bg-gradient-to-r from-[#2D1057] via-[#4C1D95] to-[#7E22CE] border border-pink-400/40 shadow-lg space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="text-base font-black text-white flex items-center gap-2">
+                    🛒 Affiliate Marketing
+                  </div>
+                  <p className="text-xs text-purple-100/90 mt-0.5">
+                    Promote Products with Reels &amp; Earn Commission
+                  </p>
+                </div>
+                <span className="px-2.5 py-1 rounded-xl bg-black/45 border border-white/15 text-xs font-black text-amber-300 shrink-0">
+                  amazon
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 text-[10px] font-semibold text-purple-100">
+                  <span>Share Products</span>
+                  <span>•</span>
+                  <span>Create Reels</span>
+                  <span>•</span>
+                  <span>Earn Commission</span>
+                </div>
+                <button
+                  onClick={() => setScreen("affiliate")}
+                  className="px-3.5 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-black text-xs font-extrabold shrink-0 transition"
+                >
+                  Explore Affiliate →
+                </button>
+              </div>
+            </div>
+
+            {/* 2. AI STUDIO BANNER (image copy 38.png / 40.png) */}
+            <div className="rounded-3xl p-4 bg-gradient-to-r from-[#1A145A] via-[#3B1678] to-[#5B1785] border border-sky-400/40 shadow-lg space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-purple-600 flex items-center justify-center font-black text-sm shadow">
+                    Ai
+                  </span>
+                  <div>
+                    <div className="text-base font-black text-white">AI Studio</div>
+                    <p className="text-xs text-purple-100/85">Create Stunning Posters &amp; Reels with AI in Seconds</p>
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-[10px] font-bold">
+                  <span className="px-2.5 py-1 rounded-xl bg-white/10 border border-white/15">AI Poster</span>
+                  <span className="px-2.5 py-1 rounded-xl bg-white/10 border border-white/15">AI Reel</span>
+                  <span className="px-2.5 py-1 rounded-xl bg-white/10 border border-white/15">Packages</span>
+                </div>
+                <button
+                  onClick={() => setScreen("aiStudio")}
+                  className="px-3.5 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-black text-xs font-extrabold shrink-0 transition"
+                >
+                  Create with AI →
+                </button>
+              </div>
+            </div>
+
+            {/* 3. PROMOTIONS – PAID ADS BANNER (image copy 40.png) */}
+            <div className="rounded-3xl p-4 bg-gradient-to-r from-[#2E1065] via-[#4C1D95] to-[#701A75] border border-pink-400/40 shadow-lg space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="text-base font-black text-white flex items-center gap-2">
+                    📢 Promotions – Paid Ads
+                  </div>
+                  <p className="text-xs text-purple-100/90 mt-0.5">
+                    Grow Your Brand, Business &amp; Reels
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="grid grid-cols-4 gap-1.5 flex-1 text-[9px] font-bold text-center">
+                  <span className="px-1.5 py-1.5 rounded-xl bg-white/10">Paid Ads</span>
+                  <span className="px-1.5 py-1.5 rounded-xl bg-white/10">Reel Promo</span>
+                  <span className="px-1.5 py-1.5 rounded-xl bg-white/10">Company</span>
+                  <span className="px-1.5 py-1.5 rounded-xl bg-white/10">Business</span>
+                </div>
+                <button
+                  onClick={() => setScreen("promotions")}
+                  className="px-3.5 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-black text-xs font-extrabold shrink-0 transition"
+                >
+                  Promote Now →
+                </button>
+              </div>
+            </div>
+
+            {/* 4. INFLUENCER HUB & BUSINESS OWNERS HUB (image copy 42.png) */}
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                onClick={() => setScreen("influencerHub")}
+                className={`${GLASS_CARD} rounded-2xl p-3.5 text-left border-amber-400/40 hover:border-pink-400 transition space-y-1`}
+              >
+                <div className="text-xs font-black text-amber-300">👑 Influencer Hub</div>
+                <div className="text-[10px] text-purple-200/85">For Creators &amp; Influencers</div>
+              </button>
+              <button
+                onClick={() => setScreen("businessHub")}
+                className={`${GLASS_CARD} rounded-2xl p-3.5 text-left border-sky-400/40 hover:border-pink-400 transition space-y-1`}
+              >
+                <div className="text-xs font-black text-sky-300">🏪 Business Owners Hub</div>
+                <div className="text-[10px] text-purple-200/85">For Shops, Brands &amp; Companies</div>
+              </button>
+            </div>
+
             {/* Trending Challenges */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
@@ -1329,6 +1436,14 @@ export default function RAddsApp() {
           screen === "coins" ||
           screen === "shop") && (
           <EcosystemViews screen={screen} setScreen={setScreen} />
+        )}
+
+        {(screen === "affiliate" ||
+          screen === "aiStudio" ||
+          screen === "promotions" ||
+          screen === "influencerHub" ||
+          screen === "businessHub") && (
+          <GrowthHubViews screen={screen} setScreen={setScreen} />
         )}
       </main>
 
