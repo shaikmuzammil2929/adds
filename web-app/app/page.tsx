@@ -997,20 +997,50 @@ export default function RAddsApp() {
 
             {/* 4. INFLUENCER HUB & BUSINESS OWNERS HUB (image copy 42.png) */}
             <div className="grid grid-cols-2 gap-3">
-              <button
+              <div
                 onClick={() => setScreen("influencerHub")}
-                className={`${GLASS_CARD} rounded-2xl p-3.5 text-left border-amber-400/40 hover:border-pink-400 transition space-y-1`}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => e.key === "Enter" && setScreen("influencerHub")}
+                className={`${GLASS_CARD} rounded-2xl p-3.5 text-left border-amber-400/40 hover:border-pink-400 transition flex flex-col justify-between gap-3 cursor-pointer`}
               >
-                <div className="text-xs font-black text-amber-300">👑 Influencer Hub</div>
-                <div className="text-[10px] text-purple-200/85">For Creators &amp; Influencers</div>
-              </button>
-              <button
+                <div className="space-y-1">
+                  <div className="text-xs sm:text-sm font-black text-amber-300">👑 Influencer Hub</div>
+                  <div className="text-[10px] sm:text-[11px] text-purple-200/85">For Creators &amp; Influencers</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setScreen("influencerHub");
+                  }}
+                  className="self-center px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-black text-xs font-extrabold transition shadow"
+                >
+                  Join Now →
+                </button>
+              </div>
+              <div
                 onClick={() => setScreen("businessHub")}
-                className={`${GLASS_CARD} rounded-2xl p-3.5 text-left border-sky-400/40 hover:border-pink-400 transition space-y-1`}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => e.key === "Enter" && setScreen("businessHub")}
+                className={`${GLASS_CARD} rounded-2xl p-3.5 text-left border-sky-400/40 hover:border-pink-400 transition flex flex-col justify-between gap-3 cursor-pointer`}
               >
-                <div className="text-xs font-black text-sky-300">🏪 Business Owners Hub</div>
-                <div className="text-[10px] text-purple-200/85">For Shops, Brands &amp; Companies</div>
-              </button>
+                <div className="space-y-1">
+                  <div className="text-xs sm:text-sm font-black text-sky-300">🏪 Business Owners Hub</div>
+                  <div className="text-[10px] sm:text-[11px] text-purple-200/85">For Shops, Brands &amp; Companies</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setScreen("businessHub");
+                  }}
+                  className="self-center px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-black text-xs font-extrabold transition shadow"
+                >
+                  Join Now →
+                </button>
+              </div>
             </div>
 
             {/* Trending Challenges */}
