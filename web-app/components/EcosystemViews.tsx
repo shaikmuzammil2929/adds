@@ -20,6 +20,19 @@ import {
   Globe,
   BarChart3,
   ArrowUpRight,
+  Search,
+  Mic,
+  Heart,
+  Calendar,
+  Store,
+  LayoutGrid,
+  Car,
+  GraduationCap,
+  Wrench,
+  Sofa,
+  Shirt,
+  HeartPulse,
+  Apple,
 } from "lucide-react";
 import { GLASS_CARD, GRADIENT_BTN, ScreenId } from "../app/types";
 
@@ -169,34 +182,95 @@ export function EcosystemViews({
     duration: "30",
   });
 
-  // Shop & Cart State
+  // Shop & Cart State (matches image copy 43.png)
   const [shopTab, setShopTab] = useState<"browse" | "myshop" | "cart">("browse");
+  const [shopSearch, setShopSearch] = useState("");
+  const [shopCat, setShopCat] = useState("All");
+  const [shopFavs, setShopFavs] = useState<string[]>([]);
   const [products, setProducts] = useState([
     {
       id: "p1",
-      shop: "Spice Bazaar & Tiffins",
+      shop: "AudioHub Store",
       type: "PRODUCT",
-      title: "Family Festival Combo Box",
-      price: 499,
-      discountPrice: 449,
-      category: "Food & Snacks",
+      title: "Wireless Headphones",
+      badge: "Bestseller",
+      price: 2299,
+      discountPrice: 1499,
+      category: "Electronics",
       stock: 25,
       externalUrl: "",
       whatsapp: "919000000003",
-      img: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=400",
+      img: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400",
     },
     {
       id: "p2",
-      shop: "Studio Pixel Creative",
+      shop: "Stride Footwear",
+      type: "PRODUCT",
+      title: "Sports Shoes",
+      badge: "New",
+      price: 2999,
+      discountPrice: 1999,
+      category: "Fashion",
+      stock: 18,
+      externalUrl: "",
+      whatsapp: "919000000003",
+      img: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400",
+    },
+    {
+      id: "p3",
+      shop: "TimeTech India",
+      type: "PRODUCT",
+      title: "Smart Watch",
+      badge: "",
+      price: 3499,
+      discountPrice: 2499,
+      category: "Electronics",
+      stock: 15,
+      externalUrl: "",
+      whatsapp: "919000000003",
+      img: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400",
+    },
+    {
+      id: "s1",
+      shop: "QuickFix Pro",
       type: "SERVICE",
-      title: "Brand Logo & Reel Editing Pack",
-      price: 1499,
-      discountPrice: 1200,
-      category: "Design Services",
+      title: "Plumbing Service (At Home)",
+      badge: "",
+      price: 399,
+      discountPrice: 299,
+      category: "Home Services",
       stock: 99,
-      externalUrl: "https://ticketfree.app/services/pixel",
+      externalUrl: "",
       whatsapp: "919000000004",
-      img: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400",
+      img: "https://images.unsplash.com/photo-1581578731548-c646400cc692?w=400",
+    },
+    {
+      id: "s2",
+      shop: "CoolCare Technicians",
+      type: "SERVICE",
+      title: "AC Repair & Service (At Home)",
+      badge: "",
+      price: 699,
+      discountPrice: 499,
+      category: "Home Services",
+      stock: 99,
+      externalUrl: "",
+      whatsapp: "919000000004",
+      img: "https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=400",
+    },
+    {
+      id: "s3",
+      shop: "SparkleHome Crew",
+      type: "SERVICE",
+      title: "Home Cleaning Service",
+      badge: "",
+      price: 599,
+      discountPrice: 399,
+      category: "Home Services",
+      stock: 99,
+      externalUrl: "",
+      whatsapp: "919000000004",
+      img: "https://images.unsplash.com/photo-1581578731548-c646400cc692?w=400",
     },
   ]);
   const [cart, setCart] = useState<{ id: string; title: string; price: number; qty: number }[]>([]);
@@ -678,73 +752,224 @@ export function EcosystemViews({
   // =========================================================
   if (screen === "shop") {
     const cartTotal = cart.reduce((s, c) => s + c.price * c.qty, 0);
+    const categories = [
+      { label: "Electronics", icon: ShoppingCart, color: "text-sky-400" },
+      { label: "Fashion", icon: Shirt, color: "text-purple-300" },
+      { label: "Home & Living", icon: Sofa, color: "text-amber-300" },
+      { label: "Home Services", icon: Wrench, color: "text-emerald-400" },
+      { label: "Health & Wellness", icon: HeartPulse, color: "text-pink-400" },
+      { label: "Grocery & Daily Needs", icon: Apple, color: "text-lime-400" },
+      { label: "Vehicle Services", icon: Car, color: "text-sky-300" },
+      { label: "Education & Training", icon: GraduationCap, color: "text-indigo-300" },
+      { label: "Beauty & Personal Care", icon: Sparkles, color: "text-rose-300" },
+      { label: "More Categories", icon: LayoutGrid, color: "text-cyan-300" },
+    ];
+
+    const matchesQuery = (p: (typeof products)[number]) => {
+      if (shopCat !== "All" && shopCat !== "More Categories" && p.category !== shopCat) return false;
+      if (shopSearch.trim() && !p.title.toLowerCase().includes(shopSearch.toLowerCase()) && !p.shop.toLowerCase().includes(shopSearch.toLowerCase())) return false;
+      return true;
+    };
+
+    const productItems = products.filter((p) => p.type === "PRODUCT" && matchesQuery(p));
+    const serviceItems = products.filter((p) => p.type === "SERVICE" && matchesQuery(p));
 
     return (
       <div className="p-4 max-w-2xl mx-auto space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <button onClick={() => setScreen("profile")} className="p-2 rounded-xl bg-white/10">
+        {/* Header (matches image copy 43.png) */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button onClick={() => (shopTab === "browse" ? setScreen("home") : setShopTab("browse"))} className="p-2 rounded-xl bg-white/10 hover:bg-white/20 shrink-0">
               <ArrowLeft className="w-4 h-4" />
             </button>
-            <h2 className="text-xl font-black">Shop &amp; Services</h2>
+            <ShoppingBag className="w-7 h-7 text-pink-400 shrink-0" />
+            <div className="min-w-0">
+              <h2 className="text-lg sm:text-xl font-black leading-tight">Shop</h2>
+              <p className="text-[11px] text-purple-200/80 truncate">Buy Products &amp; Book Services</p>
+            </div>
           </div>
-          <div className="flex gap-1 bg-white/5 p-1 rounded-full text-xs">
-            <button onClick={() => setShopTab("browse")} className={`px-3 py-1 rounded-full font-bold ${shopTab === "browse" ? GRADIENT_BTN : ""}`}>Browse</button>
-            <button onClick={() => setShopTab("myshop")} className={`px-3 py-1 rounded-full font-bold ${shopTab === "myshop" ? GRADIENT_BTN : ""}`}>My Shop</button>
-            <button onClick={() => setShopTab("cart")} className={`px-3 py-1 rounded-full font-bold ${shopTab === "cart" ? GRADIENT_BTN : ""}`}>Cart ({cart.length})</button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              onClick={() => setShopTab(shopTab === "myshop" ? "browse" : "myshop")}
+              className="px-3 py-1.5 rounded-2xl bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-[10px] sm:text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-purple-500/25"
+            >
+              <Store className="w-3.5 h-3.5" />
+              <span>{shopTab === "myshop" ? "Browse Shop" : "List Your Product or Service +"}</span>
+            </button>
+            <button
+              onClick={() => setShopTab("cart")}
+              className={`px-2.5 py-1.5 rounded-2xl text-[11px] font-bold flex items-center gap-1 ${shopTab === "cart" ? GRADIENT_BTN : GLASS_CARD}`}
+            >
+              <ShoppingCart className="w-3.5 h-3.5" /> ({cart.length})
+            </button>
           </div>
         </div>
 
         {shopMsg && (
-          <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-xs text-emerald-200">
-            {shopMsg}
+          <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-xs text-emerald-200 flex justify-between items-center gap-2">
+            <span>{shopMsg}</span>
+            <button onClick={() => setShopMsg("")} className="text-[11px] underline shrink-0">OK</button>
           </div>
         )}
 
         {shopTab === "browse" && (
-          <div className="space-y-3">
-            {products.map((p) => (
-              <div key={p.id} className={`${GLASS_CARD} rounded-2xl p-3 flex gap-3`}>
-                <img src={p.img} alt={p.title} className="w-24 h-24 rounded-xl object-cover shrink-0" />
-                <div className="flex-1 min-w-0 space-y-1">
-                  <span className="text-[10px] text-pink-300 font-bold">{p.shop} • {p.type}</span>
-                  <div className="text-sm font-extrabold truncate">{p.title}</div>
-                  <div className="text-xs font-bold text-amber-300">
-                    ₹{p.discountPrice} <span className="line-through text-purple-300/50 ml-1">₹{p.price}</span>
+          <div className="space-y-4">
+            {/* Search Bar */}
+            <div className="flex items-center gap-2.5 bg-white/5 border border-purple-400/30 rounded-full px-4 h-11">
+              <Search className="w-4 h-4 text-purple-300 shrink-0" />
+              <input
+                value={shopSearch}
+                onChange={(e) => setShopSearch(e.target.value)}
+                placeholder="Search for products, services, brands..."
+                className="flex-1 bg-transparent text-xs sm:text-sm text-white placeholder:text-purple-300/60 outline-none"
+              />
+              <Mic className="w-4 h-4 text-purple-300 shrink-0" />
+            </div>
+
+            {/* Top Deals Banner */}
+            <div className="space-y-2">
+              <div className="rounded-3xl p-4 bg-gradient-to-r from-[#2D1057] via-[#5B21B6] to-[#9333EA] border border-pink-400/40 shadow-xl flex items-center gap-4">
+                <img
+                  src="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=300"
+                  alt="Top Deals"
+                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover shrink-0 shadow-lg"
+                />
+                <div className="space-y-1.5">
+                  <div className="text-lg sm:text-xl font-black leading-tight text-white">
+                    Top Deals <span className="text-amber-300">For You</span>
                   </div>
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    <button
-                      onClick={() => {
-                        setCart((prev) => [...prev, { id: p.id, title: p.title, price: p.discountPrice, qty: 1 }]);
-                        setShopMsg(`Added "${p.title}" to cart.`);
-                      }}
-                      className="px-3 py-1 rounded-full bg-white/10 text-[11px] font-bold flex items-center gap-1"
-                    >
-                      <ShoppingCart className="w-3 h-3" /> Add to Cart
-                    </button>
-                    {p.externalUrl ? (
-                      <a
-                        href={p.externalUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-3 py-1 rounded-full bg-purple-600 text-[11px] font-bold flex items-center gap-1"
-                      >
-                        <Globe className="w-3 h-3" /> Buy on Website
-                      </a>
-                    ) : (
-                      <a
-                        href={`https://wa.me/${p.whatsapp}?text=${encodeURIComponent(`Hi, I want to order "${p.title}" (₹${p.discountPrice}) from R ADDS Shop.`)}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-3 py-1 rounded-full bg-emerald-600 text-[11px] font-bold flex items-center gap-1"
-                      >
-                        <MessageCircle className="w-3 h-3" /> WhatsApp Order
-                      </a>
-                    )}
-                  </div>
+                  <p className="text-[11px] sm:text-xs text-purple-100/90">
+                    Best Products &amp; Services at Great Prices
+                  </p>
+                  <button
+                    onClick={() => setShopCat("All")}
+                    className="px-4 py-1.5 rounded-full bg-amber-400 hover:bg-amber-300 text-black text-xs font-extrabold transition"
+                  >
+                    Shop Now &gt;
+                  </button>
                 </div>
               </div>
-            ))}
+              <div className="flex justify-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-white" />
+                <span className="w-2 h-2 rounded-full bg-white/30" />
+                <span className="w-2 h-2 rounded-full bg-white/30" />
+                <span className="w-2 h-2 rounded-full bg-white/30" />
+              </div>
+            </div>
+
+            {/* Categories 5x2 Grid */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm sm:text-base font-black">Categories</h3>
+                <button onClick={() => setShopCat("All")} className="text-xs font-bold text-purple-200 hover:text-white">
+                  {shopCat === "All" ? "View All >" : "Reset Filter >"}
+                </button>
+              </div>
+              <div className="grid grid-cols-5 gap-2">
+                {categories.map((cat) => {
+                  const Icon = cat.icon;
+                  const active = shopCat === cat.label;
+                  return (
+                    <button
+                      key={cat.label}
+                      onClick={() => setShopCat(cat.label === "More Categories" || active ? "All" : cat.label)}
+                      className={`rounded-2xl p-2 flex flex-col items-center justify-center text-center gap-1 border transition ${
+                        active ? "bg-purple-600/35 border-pink-400" : `${GLASS_CARD} border-purple-400/20 hover:border-purple-400/50`
+                      }`}
+                    >
+                      <Icon className={`w-5 h-5 ${cat.color}`} />
+                      <span className="text-[9px] sm:text-[10px] font-semibold leading-tight line-clamp-2">{cat.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Products for You */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm sm:text-base font-black">Products for You</h3>
+                <button onClick={() => setShopCat("All")} className="text-xs font-bold text-purple-200 hover:text-white">
+                  View All &gt;
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2.5">
+                {productItems.map((p: any) => {
+                  const fav = shopFavs.includes(p.id);
+                  return (
+                    <div key={p.id} className={`${GLASS_CARD} rounded-2xl overflow-hidden flex flex-col justify-between`}>
+                      <div className="relative h-24 sm:h-28">
+                        <img src={p.img} alt={p.title} className="w-full h-full object-cover" />
+                        <button
+                          onClick={() => setShopFavs((prev) => (prev.includes(p.id) ? prev.filter((x) => x !== p.id) : [...prev, p.id]))}
+                          className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/50 flex items-center justify-center"
+                        >
+                          <Heart className={`w-3.5 h-3.5 ${fav ? "fill-pink-500 text-pink-500" : "text-white"}`} />
+                        </button>
+                        {p.badge && (
+                          <span className={`absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${p.badge === "Bestseller" ? "bg-amber-400 text-black" : "bg-teal-400 text-black"}`}>
+                            ★ {p.badge}
+                          </span>
+                        )}
+                      </div>
+                      <div className="p-2 space-y-1.5">
+                        <div className="text-[11px] font-bold leading-tight line-clamp-2">{p.title}</div>
+                        <div className="flex items-center justify-between gap-1">
+                          <div className="text-[11px] font-black text-white">
+                            ₹{p.discountPrice.toLocaleString()}
+                            <span className="block text-[9px] line-through text-purple-300/60 font-normal">₹{p.price.toLocaleString()}</span>
+                          </div>
+                          <button
+                            onClick={() => {
+                              setCart((prev) => [...prev, { id: p.id, title: p.title, price: p.discountPrice, qty: 1 }]);
+                              setShopMsg(`Added "${p.title}" to cart.`);
+                            }}
+                            className="w-7 h-7 rounded-lg bg-purple-600 hover:bg-purple-500 flex items-center justify-center shrink-0"
+                            title="Add to Cart"
+                          >
+                            <ShoppingCart className="w-3.5 h-3.5 text-white" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Services for You */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm sm:text-base font-black">Services for You</h3>
+                <button onClick={() => setShopCat("Home Services")} className="text-xs font-bold text-purple-200 hover:text-white">
+                  View All &gt;
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2.5">
+                {serviceItems.map((s) => (
+                  <div key={s.id} className={`${GLASS_CARD} rounded-2xl overflow-hidden flex flex-col justify-between`}>
+                    <img src={s.img} alt={s.title} className="w-full h-24 sm:h-28 object-cover" />
+                    <div className="p-2 space-y-1.5">
+                      <div className="text-[11px] font-bold leading-tight line-clamp-2">{s.title}</div>
+                      <div className="flex items-center justify-between gap-1">
+                        <div className="text-[10px] text-purple-200">
+                          Starting at <span className="font-black text-amber-300 block">₹{s.discountPrice}</span>
+                        </div>
+                        <a
+                          href={`https://wa.me/${s.whatsapp}?text=${encodeURIComponent(`Hi, I want to book "${s.title}" (Starting at ₹${s.discountPrice}) from R ADDS Shop.`)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="w-7 h-7 rounded-lg bg-purple-600 hover:bg-purple-500 flex items-center justify-center shrink-0"
+                          title="Book Service"
+                        >
+                          <Calendar className="w-3.5 h-3.5 text-white" />
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
@@ -824,6 +1049,7 @@ export function EcosystemViews({
                   shop: "My R ADDS Shop",
                   type: newProd.type,
                   title: newProd.title,
+                  badge: "New",
                   price: Number(newProd.price),
                   discountPrice: Number(newProd.price),
                   category: newProd.category,
