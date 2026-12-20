@@ -187,6 +187,8 @@ export function EcosystemViews({
   const [shopSearch, setShopSearch] = useState("");
   const [shopCat, setShopCat] = useState("All");
   const [shopFavs, setShopFavs] = useState<string[]>([]);
+  const [dealSlide, setDealSlide] = useState(0);
+  const [activeProduct, setActiveProduct] = useState<any>(null);
   const [products, setProducts] = useState([
     {
       id: "p1",
@@ -826,36 +828,73 @@ export function EcosystemViews({
               <Mic className="w-4 h-4 text-purple-300 shrink-0" />
             </div>
 
-            {/* Top Deals Banner */}
-            <div className="space-y-2">
-              <div className="rounded-3xl p-4 bg-gradient-to-r from-[#2D1057] via-[#5B21B6] to-[#9333EA] border border-pink-400/40 shadow-xl flex items-center gap-4">
-                <img
-                  src="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=300"
-                  alt="Top Deals"
-                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover shrink-0 shadow-lg"
-                />
-                <div className="space-y-1.5">
-                  <div className="text-lg sm:text-xl font-black leading-tight text-white">
-                    Top Deals <span className="text-amber-300">For You</span>
+            {/* Top Deals Banner (Interactive 4-Slide Carousel) */}
+            {(() => {
+              const deals = [
+                {
+                  title: "Top Deals",
+                  highlight: "For You",
+                  sub: "Best Products & Services at Great Prices",
+                  img: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=300",
+                  cat: "All",
+                },
+                {
+                  title: "Home Services",
+                  highlight: "At Doorstep",
+                  sub: "Plumbing, AC Repair & Cleaning from ₹299",
+                  img: "https://images.unsplash.com/photo-1581578731548-c646400cc692?w=300",
+                  cat: "Home Services",
+                },
+                {
+                  title: "Smart Tech",
+                  highlight: "Up to 50% OFF",
+                  sub: "Headphones, Smart Watches & Gadgets",
+                  img: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=300",
+                  cat: "Electronics",
+                },
+                {
+                  title: "Fresh Style",
+                  highlight: "New Arrivals",
+                  sub: "Trending Footwear & Fashion Picks",
+                  img: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=300",
+                  cat: "Fashion",
+                },
+              ];
+              const d = deals[dealSlide];
+              return (
+                <div className="space-y-2">
+                  <div className="rounded-3xl p-4 bg-gradient-to-r from-[#2D1057] via-[#5B21B6] to-[#9333EA] border border-pink-400/40 shadow-xl flex items-center gap-4">
+                    <img
+                      src={d.img}
+                      alt={d.title}
+                      className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover shrink-0 shadow-lg"
+                    />
+                    <div className="space-y-1.5">
+                      <div className="text-lg sm:text-xl font-black leading-tight text-white">
+                        {d.title} <span className="text-amber-300">{d.highlight}</span>
+                      </div>
+                      <p className="text-[11px] sm:text-xs text-purple-100/90">{d.sub}</p>
+                      <button
+                        onClick={() => setShopCat(d.cat)}
+                        className="px-4 py-1.5 rounded-full bg-amber-400 hover:bg-amber-300 text-black text-xs font-extrabold transition"
+                      >
+                        Shop Now &gt;
+                      </button>
+                    </div>
                   </div>
-                  <p className="text-[11px] sm:text-xs text-purple-100/90">
-                    Best Products &amp; Services at Great Prices
-                  </p>
-                  <button
-                    onClick={() => setShopCat("All")}
-                    className="px-4 py-1.5 rounded-full bg-amber-400 hover:bg-amber-300 text-black text-xs font-extrabold transition"
-                  >
-                    Shop Now &gt;
-                  </button>
+                  <div className="flex justify-center gap-1.5">
+                    {deals.map((_, idx) => (
+                      <button
+                        key={idx}
+                        onClick={() => setDealSlide(idx)}
+                        aria-label={`Deal slide ${idx + 1}`}
+                        className={`h-2 rounded-full transition-all ${dealSlide === idx ? "w-5 bg-white" : "w-2 bg-white/30"}`}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
-              <div className="flex justify-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-white" />
-                <span className="w-2 h-2 rounded-full bg-white/30" />
-                <span className="w-2 h-2 rounded-full bg-white/30" />
-                <span className="w-2 h-2 rounded-full bg-white/30" />
-              </div>
-            </div>
+              );
+            })()}
 
             {/* Categories 5x2 Grid */}
             <div className="space-y-2.5">
@@ -898,10 +937,13 @@ export function EcosystemViews({
                   const fav = shopFavs.includes(p.id);
                   return (
                     <div key={p.id} className={`${GLASS_CARD} rounded-2xl overflow-hidden flex flex-col justify-between`}>
-                      <div className="relative h-24 sm:h-28">
+                      <div className="relative h-24 sm:h-28 cursor-pointer" onClick={() => setActiveProduct(p)}>
                         <img src={p.img} alt={p.title} className="w-full h-full object-cover" />
                         <button
-                          onClick={() => setShopFavs((prev) => (prev.includes(p.id) ? prev.filter((x) => x !== p.id) : [...prev, p.id]))}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setShopFavs((prev) => (prev.includes(p.id) ? prev.filter((x) => x !== p.id) : [...prev, p.id]));
+                          }}
                           className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/50 flex items-center justify-center"
                         >
                           <Heart className={`w-3.5 h-3.5 ${fav ? "fill-pink-500 text-pink-500" : "text-white"}`} />
@@ -913,7 +955,7 @@ export function EcosystemViews({
                         )}
                       </div>
                       <div className="p-2 space-y-1.5">
-                        <div className="text-[11px] font-bold leading-tight line-clamp-2">{p.title}</div>
+                        <div onClick={() => setActiveProduct(p)} className="text-[11px] font-bold leading-tight line-clamp-2 cursor-pointer">{p.title}</div>
                         <div className="flex items-center justify-between gap-1">
                           <div className="text-[11px] font-black text-white">
                             ₹{p.discountPrice.toLocaleString()}
@@ -970,6 +1012,45 @@ export function EcosystemViews({
                 ))}
               </div>
             </div>
+
+            {activeProduct && (
+              <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4" onClick={() => setActiveProduct(null)}>
+                <div className={`${GLASS_CARD} w-full max-w-md rounded-3xl p-4 space-y-3 border-pink-400/40`} onClick={(e) => e.stopPropagation()}>
+                  <img src={activeProduct.img} alt={activeProduct.title} className="w-full h-44 object-cover rounded-2xl" />
+                  <div className="flex justify-between items-start gap-2">
+                    <div>
+                      <div className="text-[11px] text-pink-300 font-bold">{activeProduct.shop} • {activeProduct.category}</div>
+                      <div className="text-base font-black">{activeProduct.title}</div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-base font-black text-amber-300">₹{activeProduct.discountPrice.toLocaleString()}</div>
+                      <div className="text-[11px] line-through text-purple-300/60">₹{activeProduct.price.toLocaleString()}</div>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => {
+                        setCart((prev) => [...prev, { id: activeProduct.id, title: activeProduct.title, price: activeProduct.discountPrice, qty: 1 }]);
+                        setShopMsg(`Added "${activeProduct.title}" to cart.`);
+                        setActiveProduct(null);
+                      }}
+                      className={`flex-1 h-10 rounded-full text-xs font-bold ${GRADIENT_BTN}`}
+                    >
+                      Add to Cart
+                    </button>
+                    <a
+                      href={`https://wa.me/${activeProduct.whatsapp}?text=${encodeURIComponent(`Hi, I want to order "${activeProduct.title}" (₹${activeProduct.discountPrice}) from R ADDS Shop.`)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex-1 h-10 rounded-full bg-emerald-600 text-xs font-bold flex items-center justify-center gap-1"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" /> WhatsApp Order
+                    </a>
+                  </div>
+                  <button onClick={() => setActiveProduct(null)} className="w-full py-2 text-xs text-purple-300">Close</button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
