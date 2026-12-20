@@ -244,7 +244,7 @@ export function EcosystemViews({
       stock: 99,
       externalUrl: "",
       whatsapp: "919000000004",
-      img: "https://images.unsplash.com/photo-1581578731548-c646400cc692?w=400",
+      img: "https://images.unsplash.com/photo-1585704032915-c3400ca199e7?w=400",
     },
     {
       id: "s2",
@@ -755,16 +755,16 @@ export function EcosystemViews({
   if (screen === "shop") {
     const cartTotal = cart.reduce((s, c) => s + c.price * c.qty, 0);
     const categories = [
-      { label: "Electronics", icon: ShoppingCart, color: "text-sky-400" },
-      { label: "Fashion", icon: Shirt, color: "text-purple-300" },
-      { label: "Home & Living", icon: Sofa, color: "text-amber-300" },
-      { label: "Home Services", icon: Wrench, color: "text-emerald-400" },
-      { label: "Health & Wellness", icon: HeartPulse, color: "text-pink-400" },
-      { label: "Grocery & Daily Needs", icon: Apple, color: "text-lime-400" },
-      { label: "Vehicle Services", icon: Car, color: "text-sky-300" },
-      { label: "Education & Training", icon: GraduationCap, color: "text-indigo-300" },
-      { label: "Beauty & Personal Care", icon: Sparkles, color: "text-rose-300" },
-      { label: "More Categories", icon: LayoutGrid, color: "text-cyan-300" },
+      { label: "Electronics", img: "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=200" },
+      { label: "Fashion", img: "https://images.unsplash.com/photo-1445205170230-053b83016050?w=200" },
+      { label: "Home & Living", img: "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=200" },
+      { label: "Home Services", img: "https://images.unsplash.com/photo-1581578731548-c646400cc692?w=200" },
+      { label: "Health & Wellness", img: "https://images.unsplash.com/photo-1505576399279-565b52d4ac71?w=200" },
+      { label: "Grocery & Daily Needs", img: "https://images.unsplash.com/photo-1542838132-92c53300491e?w=200" },
+      { label: "Vehicle Services", img: "https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=200" },
+      { label: "Education & Training", img: "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=200" },
+      { label: "Beauty & Personal Care", img: "https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=200" },
+      { label: "More Categories", img: "" },
     ];
 
     const matchesQuery = (p: (typeof products)[number]) => {
@@ -906,17 +906,22 @@ export function EcosystemViews({
               </div>
               <div className="grid grid-cols-5 gap-2">
                 {categories.map((cat) => {
-                  const Icon = cat.icon;
                   const active = shopCat === cat.label;
                   return (
                     <button
                       key={cat.label}
                       onClick={() => setShopCat(cat.label === "More Categories" || active ? "All" : cat.label)}
-                      className={`rounded-2xl p-2 flex flex-col items-center justify-center text-center gap-1 border transition ${
+                      className={`rounded-2xl p-1.5 flex flex-col items-center justify-center text-center gap-1.5 border transition ${
                         active ? "bg-purple-600/35 border-pink-400" : `${GLASS_CARD} border-purple-400/20 hover:border-purple-400/50`
                       }`}
                     >
-                      <Icon className={`w-5 h-5 ${cat.color}`} />
+                      {cat.img ? (
+                        <img src={cat.img} alt={cat.label} className="w-10 h-10 rounded-xl object-cover shadow-md border border-white/15" />
+                      ) : (
+                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500/30 to-purple-600/40 flex items-center justify-center border border-white/15">
+                          <LayoutGrid className="w-5 h-5 text-cyan-300" />
+                        </div>
+                      )}
                       <span className="text-[9px] sm:text-[10px] font-semibold leading-tight line-clamp-2">{cat.label}</span>
                     </button>
                   );
