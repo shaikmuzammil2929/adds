@@ -33,6 +33,7 @@ import {
   UserPlus,
   Camera,
   Sparkles,
+  ShoppingCart,
 } from "lucide-react";
 import {
   ChatThread,
@@ -787,6 +788,10 @@ export default function RAddsApp() {
           <button onClick={() => setScreen("myProfileHub")} aria-label="Analytics" className="p-1.5">
             <BarChart3 className="w-5 h-5 text-purple-100" />
           </button>
+
+          <button onClick={() => setScreen("profile")} aria-label="Profile" className="p-1.5">
+            <User className={`w-5 h-5 ${["profile", "editProfile", "myProfileHub", "settings", "quickActions"].includes(screen) ? "text-pink-400" : "text-purple-100"}`} />
+          </button>
         </div>
       </header>
 
@@ -1520,21 +1525,13 @@ export default function RAddsApp() {
         </button>
 
         <button
-          onClick={() => setScreen("profile")}
+          onClick={() => setScreen("shop")}
           className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl ${
-            ["profile", "editProfile", "myProfileHub", "settings", "quickActions"].includes(screen)
-              ? "text-white"
-              : "text-purple-300/70"
+            screen === "shop" ? "text-amber-300" : "text-purple-300/70"
           }`}
         >
-          <User
-            className={`w-5 h-5 ${
-              ["profile", "editProfile", "myProfileHub", "settings", "quickActions"].includes(screen)
-                ? "text-purple-400"
-                : ""
-            }`}
-          />
-          <span className="text-[10px] font-semibold">Profile</span>
+          <ShoppingCart className={`w-5 h-5 ${screen === "shop" ? "text-amber-300" : ""}`} />
+          <span className="text-[10px] font-semibold">Shop Now</span>
         </button>
       </footer>
     </div>
