@@ -792,20 +792,22 @@ export function EcosystemViews({
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <button
-              onClick={() => setShopTab(shopTab === "myshop" ? "browse" : "myshop")}
-              className="px-3 py-1.5 rounded-2xl bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-[10px] sm:text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-purple-500/25"
-            >
-              <Store className="w-3.5 h-3.5" />
-              <span>{shopTab === "myshop" ? "Browse Shop" : "List Your Product or Service +"}</span>
-            </button>
-            <button
               onClick={() => setShopTab("cart")}
-              className={`px-2.5 py-1.5 rounded-2xl text-[11px] font-bold flex items-center gap-1 ${shopTab === "cart" ? GRADIENT_BTN : GLASS_CARD}`}
+              className={`px-3 py-1.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 ${shopTab === "cart" ? GRADIENT_BTN : GLASS_CARD}`}
             >
-              <ShoppingCart className="w-3.5 h-3.5" /> ({cart.length})
+              <ShoppingCart className="w-4 h-4" /> ({cart.length})
             </button>
           </div>
         </div>
+
+        {/* Floating / Hanging Action Button on Shop Page */}
+        <button
+          onClick={() => setShopTab(shopTab === "myshop" ? "browse" : "myshop")}
+          className="fixed bottom-24 right-4 z-40 px-4 py-2.5 rounded-full bg-gradient-to-r from-[#7C3AED] via-[#A855F7] to-[#EC4899] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-[0_8px_25px_rgba(236,72,153,0.45)] border border-pink-300/40 hover:scale-105 transition"
+        >
+          <Store className="w-4 h-4" />
+          <span>{shopTab === "myshop" ? "← Browse Shop" : "List Your Product or Service +"}</span>
+        </button>
 
         {shopMsg && (
           <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-xs text-emerald-200 flex justify-between items-center gap-2">
