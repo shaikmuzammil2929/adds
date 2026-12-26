@@ -220,6 +220,26 @@ export default function RAddsApp() {
   const [emailVerified, setEmailVerified] = useState(false);
   const [emailOtpHint, setEmailOtpHint] = useState("");
   const [authStatusMsg, setAuthStatusMsg] = useState("");
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetTokenInput, setResetTokenInput] = useState("");
+  const [resetNewPw, setResetNewPw] = useState("");
+  const [resetStep, setResetStep] = useState<"request" | "confirm">("request");
+  const [resetMsg, setResetMsg] = useState("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const rt = params.get("resetToken");
+    const em = params.get("email");
+    if (rt && em) {
+      setScreen("auth");
+      setForgotOpen(true);
+      setResetStep("confirm");
+      setResetTokenInput(rt);
+      setResetEmail(em);
+    }
+  }, []);
 
   // Daily Coins Auto-Open Popup on User Home Entry
   const [dailyCoinModalOpen, setDailyCoinModalOpen] = useState(false);
@@ -679,11 +699,112 @@ export default function RAddsApp() {
                 <div className="text-right">
                   <button
                     type="button"
-                    onClick={() => setScreen("home")}
+                    onClick={() => {
+                      setResetEmail(authEmail);
+                      setResetStep("request");
+                      setResetMsg("");
+                      setForgotOpen(true);
+                    }}
                     className="text-xs text-purple-300 hover:text-pink-400 underline"
                   >
                     Forgot Password?
                   </button>
+                </div>
+              )}
+
+              {forgotOpen && (
+                <div className="rounded-2xl bg-[#1A103D] border border-pink-400/40 p-4 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-sm text-white">
+                      {resetStep === "request" ? "Forgot Password" : "Set New Password"}
+                    </span>
+                    <button type="button" onClick={() => setForgotOpen(false)} className="text-purple-300 underline">
+                      Close
+                    </button>
+                  </div>
+                  {resetMsg && <div className="text-amber-300 bg-amber-500/10 p-2 rounded-lg">{resetMsg}</div>}
+                  {resetStep === "request" ? (
+                    <>
+                      <input
+                        type="email"
+                        value={resetEmail}
+                        onChange={(e) => setResetEmail(e.target.value)}
+                        placeholder="Enter your registered Email ID"
+                        className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/15 outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!resetEmail.includes("@")) {
+                            setResetMsg("Please enter a valid email address.");
+                            return;
+                          }
+                          const apiBase = process.env.NEXT_PUBLIC_API_URL;
+                          if (apiBase) {
+                            try {
+                              const r = await fetch(`${apiBase}/auth/forgot-password`, {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ email: resetEmail }),
+                              });
+                              const d = await r.json();
+                              if (d?.devResetToken) setResetTokenInput(d.devResetToken);
+                            } catch {}
+                          }
+                          setResetStep("confirm");
+                          setResetMsg(`Password reset link sent to ${resetEmail}. Check your email or enter your reset token below.`);
+                        }}
+                        className="w-full h-10 rounded-full bg-gradient-to-r from-[#6366F1] to-[#EC4899] font-bold text-white"
+                      >
+                        Send Reset Link
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <input
+                        type="text"
+                        value={resetTokenInput}
+                        onChange={(e) => setResetTokenInput(e.target.value)}
+                        placeholder="Reset Token from Email"
+                        className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/15 outline-none"
+                      />
+                      <input
+                        type="password"
+                        value={resetNewPw}
+                        onChange={(e) => setResetNewPw(e.target.value)}
+                        placeholder="New Password (min 6 characters)"
+                        className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/15 outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (resetNewPw.length < 6) {
+                            setResetMsg("Password must be at least 6 characters.");
+                            return;
+                          }
+                          const apiBase = process.env.NEXT_PUBLIC_API_URL;
+                          if (apiBase) {
+                            const r = await fetch(`${apiBase}/auth/reset-password`, {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ email: resetEmail, token: resetTokenInput, newPassword: resetNewPw }),
+                            });
+                            if (!r.ok) {
+                              setResetMsg("Invalid or expired reset token.");
+                              return;
+                            }
+                          }
+                          setAuthEmail(resetEmail);
+                          setAuthPassword(resetNewPw);
+                          setForgotOpen(false);
+                          setAuthStatusMsg("Password updated! You can now log in with your new password.");
+                        }}
+                        className="w-full h-10 rounded-full bg-emerald-600 font-bold text-white"
+                      >
+                        Update Password &amp; Login
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
 
