@@ -306,14 +306,101 @@ router.post('/otp/verify', async (req, res) => {
   });
 });
 
-router.post('/google', async (_req, res) => {
+router.post('/google', async (req, res) => {
   if (!process.env.GOOGLE_CLIENT_ID) {
     return res.status(503).json({
       error: 'GOOGLE_AUTH_UNCONFIGURED',
       message: 'Google OAuth client ID is not configured. Use Phone/Email login or configure GOOGLE_CLIENT_ID.',
     });
   }
-  return res.status(501).json({ error: 'NOT_IMPLEMENTED', message: 'Google token verification ready for client ID' });
+
+  const { idToken, accessToken: googleAccessToken } = req.body as { idToken?: string; accessToken?: string };
+  if (!idToken && !googleAccessToken) {
+    return res.status(400).json({ error: 'GOOGLE_TOKEN_REQUIRED', message: 'Provide idToken or accessToken from Google Sign-In.' });
+  }
+
+  let email = '';
+  let displayName = 'R ADDS User';
+  let avatarUrl: string | undefined;
+
+  try {
+    if (idToken) {
+      const infoRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
+      if (!infoRes.ok) return res.status(401).json({ error: 'INVALID_GOOGLE_TOKEN' });
+      const info = (await infoRes.json()) as { aud?: string; email?: string; email_verified?: string; name?: string; picture?: string };
+      if (info.aud !== process.env.GOOGLE_CLIENT_ID || !info.email) {
+        return res.status(401).json({ error: 'GOOGLE_AUDIENCE_MISMATCH' });
+      }
+      email = info.email.toLowerCase();
+      displayName = info.name || email.split('@')[0];
+      avatarUrl = info.picture;
+    } else if (googleAccessToken) {
+      const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${googleAccessToken}` },
+      });
+      if (!userRes.ok) return res.status(401).json({ error: 'INVALID_GOOGLE_TOKEN' });
+      const info = (await userRes.json()) as { email?: string; name?: string; picture?: string };
+      if (!info.email) return res.status(401).json({ error: 'GOOGLE_EMAIL_MISSING' });
+      email = info.email.toLowerCase();
+      displayName = info.name || email.split('@')[0];
+      avatarUrl = info.picture;
+    }
+  } catch {
+    return res.status(502).json({ error: 'GOOGLE_VERIFICATION_FAILED' });
+  }
+
+  let user = await prisma.user.findFirst({
+    where: { email },
+    include: { categories: true },
+  });
+
+  if (!user) {
+    const base = email.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '').slice(0, 14) || 'user';
+    const username = `${base}_${crypto.randomInt(100, 999)}`;
+    user = await prisma.user.create({
+      data: {
+        username,
+        displayName,
+        email,
+        emailVerified: true,
+        avatarUrl,
+        role: 'USER',
+        primaryAccountType: 'Individual User',
+        creatorProfile: { create: {} },
+        categories: { create: [{ category: 'General User' }] },
+        referralCode: { create: { code: `TF${crypto.randomInt(100000, 999999)}` } },
+      },
+      include: { categories: true },
+    });
+  } else if (!user.emailVerified) {
+    await prisma.user.update({ where: { id: user.id }, data: { emailVerified: true, ...(avatarUrl && !user.avatarUrl ? { avatarUrl } : {}) } });
+  }
+
+  const accessToken = signAccessToken({ id: user.id, role: user.role, username: user.username });
+  const refreshToken = signRefreshToken({ id: user.id, role: user.role, username: user.username });
+  await prisma.userSession.create({
+    data: {
+      userId: user.id,
+      refreshTokenHash: crypto.createHash('sha256').update(refreshToken).digest('hex'),
+      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    },
+  });
+
+  return res.json({
+    user: {
+      id: user.id,
+      username: user.username,
+      displayName: user.displayName,
+      email: user.email,
+      emailVerified: true,
+      role: user.role,
+      language: user.language,
+      isVerified: user.isVerified,
+      categories: user.categories.map((c) => c.category),
+    },
+    accessToken,
+    refreshToken,
+  });
 });
 
 router.post('/refresh', async (req, res) => {

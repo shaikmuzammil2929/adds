@@ -703,7 +703,79 @@ export default function RAddsApp() {
 
             <button
               type="button"
-              onClick={() => setScreen("home")}
+              onClick={async () => {
+                setAuthStatusMsg("");
+                const clientId =
+                  process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
+                  (typeof window !== "undefined" ? localStorage.getItem("radds_google_client_id") : "") ||
+                  "";
+                if (!clientId) {
+                  setAuthStatusMsg("Add NEXT_PUBLIC_GOOGLE_CLIENT_ID in Vercel Environment Variables to enable live Google Sign-In.");
+                  return;
+                }
+                const startGooglePopup = () => {
+                  const g = (window as any).google;
+                  if (!g?.accounts?.oauth2) {
+                    setAuthStatusMsg("Google Sign-In script is loading, please tap again.");
+                    return;
+                  }
+                  const client = g.accounts.oauth2.initTokenClient({
+                    client_id: clientId,
+                    scope: "openid email profile",
+                    callback: async (tokenResponse: any) => {
+                      if (!tokenResponse?.access_token) {
+                        setAuthStatusMsg("Google Sign-In was cancelled.");
+                        return;
+                      }
+                      try {
+                        const infoRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+                          headers: { Authorization: `Bearer ${tokenResponse.access_token}` },
+                        });
+                        const profile = await infoRes.json();
+                        const apiBase = process.env.NEXT_PUBLIC_API_URL;
+                        if (apiBase) {
+                          const backendRes = await fetch(`${apiBase}/auth/google`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ accessToken: tokenResponse.access_token }),
+                          });
+                          if (backendRes.ok) {
+                            const data = await backendRes.json();
+                            localStorage.setItem("radds_access_token", data.accessToken || "");
+                          }
+                        }
+                        localStorage.setItem(
+                          "radds_user_profile",
+                          JSON.stringify({
+                            email: profile.email || "",
+                            name: profile.name || "Google User",
+                            avatarUrl: profile.picture || "",
+                            primaryAccountType,
+                            industry,
+                            goals: selectedGoals,
+                            emailVerified: true,
+                          })
+                        );
+                        setScreen("home");
+                      } catch {
+                        setAuthStatusMsg("Could not complete Google Sign-In. Please retry.");
+                      }
+                    },
+                  });
+                  client.requestAccessToken();
+                };
+
+                if ((window as any).google?.accounts?.oauth2) {
+                  startGooglePopup();
+                } else {
+                  const script = document.createElement("script");
+                  script.src = "https://accounts.google.com/gsi/client";
+                  script.async = true;
+                  script.onload = startGooglePopup;
+                  script.onerror = () => setAuthStatusMsg("Failed to load Google Sign-In.");
+                  document.head.appendChild(script);
+                }
+              }}
               className="w-full h-12 rounded-full bg-white text-slate-900 font-semibold text-sm flex items-center justify-center gap-2 shadow hover:bg-slate-100 transition"
             >
               <span className="font-black text-blue-600 text-base">G</span> Continue with Google
