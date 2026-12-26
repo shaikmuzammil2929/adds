@@ -396,27 +396,6 @@ export default function RAddsApp() {
             </p>
             <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-blue-500 to-transparent" />
           </div>
-
-          <div className="flex gap-3 pt-2">
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setScreen("auth");
-              }}
-              className={`px-6 py-2.5 rounded-full text-sm ${GRADIENT_BTN}`}
-            >
-              Get Started
-            </button>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setScreen("home");
-              }}
-              className="px-5 py-2.5 rounded-full text-sm bg-white/10 hover:bg-white/15 border border-white/15"
-            >
-              Skip
-            </button>
-          </div>
         </div>
       </div>
     );
@@ -485,8 +464,8 @@ export default function RAddsApp() {
               onSubmit={async (e) => {
                 e.preventDefault();
                 setAuthStatusMsg("");
-                if (authEmail.includes("@") && !emailVerified && !emailOtpSent) {
-                  setAuthStatusMsg("Please verify your Email ID first using Verify Email.");
+                if (authMode === "signup" && authEmail.includes("@") && !emailVerified && !emailOtpSent) {
+                  setAuthStatusMsg("Please verify your Email ID first using Verify.");
                   return;
                 }
                 const apiBase = process.env.NEXT_PUBLIC_API_URL;
