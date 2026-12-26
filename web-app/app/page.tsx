@@ -49,6 +49,7 @@ import { ProfileViews } from "../components/ProfileViews";
 import { ReelsFeedView } from "../components/ReelsFeedView";
 import { AdPromoBar, EcosystemViews } from "../components/EcosystemViews";
 import { GrowthHubViews } from "../components/GrowthHubViews";
+import { MapboxExplorer } from "../components/MapboxExplorer";
 
 export default function RAddsApp() {
   const [screen, setScreen] = useState<ScreenId>("splash");
@@ -1308,7 +1309,7 @@ export default function RAddsApp() {
         )}
 
         {/* ========================================================= */}
-        {/* TRENDING PLACES (image copy 5.png)                        */}
+        {/* TRENDING PLACES & MAPBOX LOCAL DISCOVERY (image copy 5)   */}
         {/* ========================================================= */}
         {screen === "places" && (
           <div className="p-4 max-w-2xl mx-auto space-y-4">
@@ -1317,36 +1318,11 @@ export default function RAddsApp() {
                 <ArrowLeft className="w-4 h-4" />
               </button>
               <div>
-                <h2 className="text-xl font-black">Trending Places</h2>
-                <p className="text-xs text-purple-200/80">Discover popular destinations</p>
+                <h2 className="text-xl font-black">Nearby &amp; Trending Places</h2>
+                <p className="text-xs text-purple-200/80">Live Mapbox local shops, services &amp; destinations</p>
               </div>
             </div>
-            {[
-              { name: "Taj Mahal", loc: "Agra, India", rating: "4.8", views: "245K views", img: "https://images.unsplash.com/photo-1564507592333-c60657eea523?w=400" },
-              { name: "Eiffel Tower", loc: "Paris, France", rating: "4.7", views: "189K views", img: "https://images.unsplash.com/photo-1511739001486-6bfe10ce785f?w=400" },
-              { name: "Colosseum", loc: "Rome, Italy", rating: "4.7", views: "162K views", img: "https://images.unsplash.com/photo-1552832230-c0197dd311b5?w=400" },
-              { name: "Great Wall of China", loc: "Beijing, China", rating: "4.8", views: "210K views", img: "https://images.unsplash.com/photo-1508804185872-d7badad00f7d?w=400" },
-            ].map((pl) => (
-              <button
-                key={pl.name}
-                onClick={() => setScreen("explore")}
-                className={`${GLASS_CARD} w-full rounded-2xl p-3 flex items-center justify-between gap-3 text-left`}
-              >
-                <div className="flex items-center gap-3">
-                  <img src={pl.img} alt={pl.name} className="w-24 h-18 h-20 rounded-xl object-cover" />
-                  <div>
-                    <div className="text-sm font-extrabold">{pl.name}</div>
-                    <div className="text-xs text-purple-200 flex items-center gap-1 mt-0.5">
-                      <MapPin className="w-3 h-3 text-pink-400" /> {pl.loc}
-                    </div>
-                    <div className="text-xs text-purple-300/80 flex items-center gap-1 mt-0.5">
-                      <Star className="w-3 h-3 text-amber-400 fill-amber-400" /> {pl.rating} ({pl.views})
-                    </div>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-purple-300" />
-              </button>
-            ))}
+            <MapboxExplorer />
           </div>
         )}
 

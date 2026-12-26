@@ -33,8 +33,10 @@ import {
   Shirt,
   HeartPulse,
   Apple,
+  MapPin,
 } from "lucide-react";
 import { GLASS_CARD, GRADIENT_BTN, ScreenId } from "../app/types";
+import { MapboxExplorer } from "./MapboxExplorer";
 
 export function AdPromoBar({
   onWatchVideoAd,
@@ -183,7 +185,7 @@ export function EcosystemViews({
   });
 
   // Shop & Cart State (matches image copy 43.png)
-  const [shopTab, setShopTab] = useState<"browse" | "myshop" | "cart">("browse");
+  const [shopTab, setShopTab] = useState<"browse" | "map" | "myshop" | "cart">("browse");
   const [shopSearch, setShopSearch] = useState("");
   const [shopCat, setShopCat] = useState("All");
   const [shopFavs, setShopFavs] = useState<string[]>([]);
@@ -792,6 +794,12 @@ export function EcosystemViews({
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <button
+              onClick={() => setShopTab(shopTab === "map" ? "browse" : "map")}
+              className={`px-2.5 py-1.5 rounded-2xl text-xs font-bold flex items-center gap-1 ${shopTab === "map" ? GRADIENT_BTN : GLASS_CARD}`}
+            >
+              <MapPin className="w-3.5 h-3.5 text-pink-400" /> Map
+            </button>
+            <button
               onClick={() => setShopTab("cart")}
               className={`px-3 py-1.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 ${shopTab === "cart" ? GRADIENT_BTN : GLASS_CARD}`}
             >
@@ -813,6 +821,15 @@ export function EcosystemViews({
           <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-xs text-emerald-200 flex justify-between items-center gap-2">
             <span>{shopMsg}</span>
             <button onClick={() => setShopMsg("")} className="text-[11px] underline shrink-0">OK</button>
+          </div>
+        )}
+
+        {shopTab === "map" && (
+          <div className="space-y-3">
+            <div className="text-xs text-purple-200">Discover nearby local shops &amp; home services on Mapbox</div>
+            <MapboxExplorer
+              onSelectSpot={(spot) => setShopMsg(`Selected ${spot.name} (${spot.city})`)}
+            />
           </div>
         )}
 
