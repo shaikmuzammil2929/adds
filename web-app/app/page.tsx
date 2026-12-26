@@ -220,6 +220,37 @@ export default function RAddsApp() {
   const [emailVerified, setEmailVerified] = useState(false);
   const [emailOtpHint, setEmailOtpHint] = useState("");
   const [authStatusMsg, setAuthStatusMsg] = useState("");
+
+  const callAuthMail = async (action: "send-otp" | "verify-otp" | "forgot-password" | "reset-password", payload: Record<string, any>) => {
+    const apiBase = process.env.NEXT_PUBLIC_API_URL;
+    const endpointMap = {
+      "send-otp": "/auth/send-email-otp",
+      "verify-otp": "/auth/verify-email-otp",
+      "forgot-password": "/auth/forgot-password",
+      "reset-password": "/auth/reset-password",
+    };
+    const isRealBackend = Boolean(apiBase && !apiBase.includes("your-backend-domain.com"));
+    if (isRealBackend) {
+      try {
+        const r = await fetch(`${apiBase}${endpointMap[action]}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const d = await r.json().catch(() => ({}));
+        return { ok: r.ok, data: d };
+      } catch {
+        // Fall through to Vercel /api/auth-mail
+      }
+    }
+    const r = await fetch("/api/auth-mail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, ...payload }),
+    });
+    const d = await r.json().catch(() => ({}));
+    return { ok: r.ok, data: d };
+  };
   const [forgotOpen, setForgotOpen] = useState(false);
   const [resetEmail, setResetEmail] = useState("");
   const [resetTokenInput, setResetTokenInput] = useState("");
@@ -526,27 +557,18 @@ export default function RAddsApp() {
                         setAuthStatusMsg("Enter a valid Email ID to verify.");
                         return;
                       }
-                      const apiBase = process.env.NEXT_PUBLIC_API_URL;
-                      if (!apiBase) {
-                        setAuthStatusMsg("Backend API URL (NEXT_PUBLIC_API_URL) is not configured to send SMTP emails.");
-                        return;
-                      }
                       try {
                         setAuthStatusMsg("Sending verification code to your email...");
-                        const r = await fetch(`${apiBase}/auth/send-email-otp`, {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ email: authEmail }),
-                        });
-                        const d = await r.json().catch(() => ({}));
-                        if (!r.ok) {
-                          setAuthStatusMsg(d?.message || "Failed to send verification email via SMTP.");
+                        const { ok, data } = await callAuthMail("send-otp", { email: authEmail });
+                        if (!ok) {
+                          setAuthStatusMsg(data?.message || "Failed to send verification email via SMTP.");
                           return;
                         }
+                        if (data?.otpToken) setEmailOtpHint(data.otpToken);
                         setEmailOtpSent(true);
                         setAuthStatusMsg(`6-digit verification code sent to ${authEmail}. Please check your Inbox/Spam.`);
                       } catch {
-                        setAuthStatusMsg("Cannot reach backend SMTP server. Please check NEXT_PUBLIC_API_URL.");
+                        setAuthStatusMsg("Cannot reach SMTP mail service. Please check your connection.");
                       }
                     }}
                     className="px-2.5 py-1 rounded-full bg-purple-500/30 hover:bg-purple-500/50 text-[11px] font-bold text-purple-100 shrink-0"
@@ -568,19 +590,14 @@ export default function RAddsApp() {
                   <button
                     type="button"
                     onClick={async () => {
-                      const apiBase = process.env.NEXT_PUBLIC_API_URL;
-                      if (!apiBase) {
-                        setAuthStatusMsg("Backend API URL is not configured.");
-                        return;
-                      }
                       try {
-                        const r = await fetch(`${apiBase}/auth/verify-email-otp`, {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ email: authEmail, code: emailOtpInput.trim() }),
+                        const { ok, data } = await callAuthMail("verify-otp", {
+                          email: authEmail,
+                          code: emailOtpInput.trim(),
+                          otpToken: emailOtpHint,
                         });
-                        if (!r.ok) {
-                          setAuthStatusMsg("Invalid or expired verification code. Please check your email.");
+                        if (!ok) {
+                          setAuthStatusMsg(data?.message || "Invalid or expired verification code. Please check your email.");
                           return;
                         }
                         setEmailVerified(true);
@@ -751,27 +768,17 @@ export default function RAddsApp() {
                             setResetMsg("Please enter a valid email address.");
                             return;
                           }
-                          const apiBase = process.env.NEXT_PUBLIC_API_URL;
-                          if (!apiBase) {
-                            setResetMsg("Backend API URL (NEXT_PUBLIC_API_URL) is not configured to send reset emails.");
-                            return;
-                          }
                           try {
                             setResetMsg("Sending reset link to your email...");
-                            const r = await fetch(`${apiBase}/auth/forgot-password`, {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ email: resetEmail }),
-                            });
-                            const d = await r.json().catch(() => ({}));
-                            if (!r.ok) {
-                              setResetMsg(d?.message || "Failed to send password reset email.");
+                            const { ok, data } = await callAuthMail("forgot-password", { email: resetEmail });
+                            if (!ok) {
+                              setResetMsg(data?.message || "Failed to send password reset email.");
                               return;
                             }
                             setResetStep("confirm");
                             setResetMsg(`Password reset link sent to ${resetEmail}. Check your Gmail Inbox/Spam.`);
                           } catch {
-                            setResetMsg("Cannot reach backend SMTP server.");
+                            setResetMsg("Cannot reach SMTP mail service.");
                           }
                         }}
                         className="w-full h-10 rounded-full bg-gradient-to-r from-[#6366F1] to-[#EC4899] font-bold text-white"
@@ -802,17 +809,14 @@ export default function RAddsApp() {
                             setResetMsg("Password must be at least 6 characters.");
                             return;
                           }
-                          const apiBase = process.env.NEXT_PUBLIC_API_URL;
-                          if (apiBase) {
-                            const r = await fetch(`${apiBase}/auth/reset-password`, {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ email: resetEmail, token: resetTokenInput, newPassword: resetNewPw }),
-                            });
-                            if (!r.ok) {
-                              setResetMsg("Invalid or expired reset token.");
-                              return;
-                            }
+                          const { ok, data } = await callAuthMail("reset-password", {
+                            email: resetEmail,
+                            token: resetTokenInput,
+                            newPassword: resetNewPw,
+                          });
+                          if (!ok) {
+                            setResetMsg(data?.message || "Invalid or expired reset token.");
+                            return;
                           }
                           setAuthEmail(resetEmail);
                           setAuthPassword(resetNewPw);
