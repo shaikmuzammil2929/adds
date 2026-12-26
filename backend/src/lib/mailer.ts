@@ -1,22 +1,26 @@
 import nodemailer from 'nodemailer';
 
-const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com';
-const smtpPort = Number(process.env.SMTP_PORT || 465);
-const smtpUser = process.env.SMTP_USER || '';
-const smtpPass = process.env.SMTP_PASS || '';
+function getTransporter() {
+  const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com';
+  const smtpPort = Number(process.env.SMTP_PORT || 465);
+  const smtpUser = process.env.SMTP_USER || '';
+  const smtpPass = process.env.SMTP_PASS || '';
 
-const transporter =
-  smtpUser && smtpPass
-    ? nodemailer.createTransport({
-        host: smtpHost,
-        port: smtpPort,
-        secure: smtpPort === 465,
-        auth: {
-          user: smtpUser,
-          pass: smtpPass,
-        },
-      })
-    : null;
+  if (!smtpUser || !smtpPass) return null;
+
+  return {
+    smtpUser,
+    transporter: nodemailer.createTransport({
+      host: smtpHost,
+      port: smtpPort,
+      secure: smtpPort === 465,
+      auth: {
+        user: smtpUser,
+        pass: smtpPass,
+      },
+    }),
+  };
+}
 
 export async function sendMail(options: {
   to: string;
@@ -24,11 +28,12 @@ export async function sendMail(options: {
   html: string;
   text?: string;
 }): Promise<{ sent: boolean; mode: 'SMTP' | 'UNCONFIGURED' }> {
-  if (!transporter) {
+  const cfg = getTransporter();
+  if (!cfg) {
     return { sent: false, mode: 'UNCONFIGURED' };
   }
-  await transporter.sendMail({
-    from: `"R ADDS" <${smtpUser}>`,
+  await cfg.transporter.sendMail({
+    from: `"R ADDS" <${cfg.smtpUser}>`,
     to: options.to,
     subject: options.subject,
     text: options.text,

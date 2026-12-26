@@ -41,9 +41,8 @@ router.post('/send-email-otp', async (req, res) => {
   }
   const code = String(crypto.randomInt(100000, 999999));
   emailOtpStore.set(email, { code, expiresAt: Date.now() + 10 * 60 * 1000 });
-  let delivery = { sent: false, mode: 'UNCONFIGURED' as 'SMTP' | 'UNCONFIGURED' };
   try {
-    delivery = await sendMail({
+    const delivery = await sendMail({
       to: email,
       subject: 'R ADDS — Your Email Verification Code',
       text: `Your R ADDS verification code is ${code}. It expires in 10 minutes.`,
@@ -54,16 +53,13 @@ router.post('/send-email-otp', async (req, res) => {
         <p style="font-size:12px;color:#cbd5e1;">This code expires in 10 minutes.</p>
       </div>`,
     });
-  } catch {
-    // Fallback cleanly if SMTP is temporarily unreachable
+    if (!delivery.sent) {
+      return res.status(503).json({ error: 'SMTP_UNCONFIGURED', message: 'SMTP email service is not configured on backend.' });
+    }
+    return res.json({ sent: true, email, deliveryMode: delivery.mode, expiresInSeconds: 600 });
+  } catch (err: any) {
+    return res.status(502).json({ error: 'SMTP_SEND_FAILED', message: err?.message || 'Failed to send verification email.' });
   }
-  return res.json({
-    sent: true,
-    email,
-    deliveryMode: delivery.mode,
-    expiresInSeconds: 600,
-    ...(process.env.NODE_ENV !== 'production' ? { devOtp: code } : {}),
-  });
 });
 
 router.post('/verify-email-otp', async (req, res) => {
@@ -448,40 +444,33 @@ router.post('/forgot-password', async (req, res) => {
   if (!email || !email.includes('@')) {
     return res.status(400).json({ error: 'INVALID_EMAIL', message: 'Valid email address is required' });
   }
-  const user = await prisma.user.findFirst({ where: { email } });
   const token = crypto.randomBytes(24).toString('hex');
   resetTokenStore.set(email, { token, expiresAt: Date.now() + 15 * 60 * 1000 });
 
   const frontendUrl = (process.env.FRONTEND_URL || 'https://adds-pxua.vercel.app').replace(/\/+$/, '');
   const resetLink = `${frontendUrl}/?resetToken=${encodeURIComponent(token)}&email=${encodeURIComponent(email)}`;
 
-  let delivery = { sent: false, mode: 'UNCONFIGURED' as 'SMTP' | 'UNCONFIGURED' };
-  if (user) {
-    try {
-      delivery = await sendMail({
-        to: email,
-        subject: 'R ADDS — Reset Your Password',
-        text: `Reset your R ADDS password using this link (valid for 15 minutes): ${resetLink}`,
-        html: `<div style="font-family:sans-serif;padding:20px;background:#0e0722;color:#fff;border-radius:12px;">
-          <h2 style="color:#ec4899;margin:0 0 8px;">Reset Your R ADDS Password</h2>
-          <p>Click the button below to choose a new password (valid for 15 minutes):</p>
-          <p style="margin:20px 0;">
-            <a href="${resetLink}" style="background:#ec4899;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:700;">Reset Password</a>
-          </p>
-          <p style="font-size:12px;color:#cbd5e1;">Or copy this reset token: <code>${token}</code></p>
-        </div>`,
-      });
-    } catch {
-      // Non-blocking fallback
+  try {
+    const delivery = await sendMail({
+      to: email,
+      subject: 'R ADDS — Reset Your Password',
+      text: `Reset your R ADDS password using this link (valid for 15 minutes): ${resetLink}`,
+      html: `<div style="font-family:sans-serif;padding:20px;background:#0e0722;color:#fff;border-radius:12px;">
+        <h2 style="color:#ec4899;margin:0 0 8px;">Reset Your R ADDS Password</h2>
+        <p>Click the button below to choose a new password (valid for 15 minutes):</p>
+        <p style="margin:20px 0;">
+          <a href="${resetLink}" style="background:#ec4899;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:700;">Reset Password</a>
+        </p>
+        <p style="font-size:12px;color:#cbd5e1;">Or copy this reset token: <code>${token}</code></p>
+      </div>`,
+    });
+    if (!delivery.sent) {
+      return res.status(503).json({ error: 'SMTP_UNCONFIGURED', message: 'SMTP email service is not configured on backend.' });
     }
+    return res.json({ sent: true, email, deliveryMode: delivery.mode });
+  } catch (err: any) {
+    return res.status(502).json({ error: 'SMTP_SEND_FAILED', message: err?.message || 'Failed to send password reset email.' });
   }
-
-  return res.json({
-    sent: true,
-    email,
-    deliveryMode: delivery.mode,
-    ...(process.env.NODE_ENV !== 'production' ? { devResetToken: token, resetLink } : {}),
-  });
 });
 
 router.post('/reset-password', async (req, res) => {
