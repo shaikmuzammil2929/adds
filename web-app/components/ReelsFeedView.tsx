@@ -73,6 +73,14 @@ function ReelCard({
     const vid = videoRef.current;
     if (!el || !vid) return;
 
+    if (index === 0) {
+      watchStartRef.current = Date.now();
+      vid.play().then(() => setPlaying(true)).catch(() => {
+        vid.muted = true;
+        vid.play().then(() => setPlaying(true)).catch(() => {});
+      });
+    }
+
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {

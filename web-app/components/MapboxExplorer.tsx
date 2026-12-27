@@ -82,22 +82,38 @@ export function MapboxExplorer({
     return true;
   });
 
+const OSM_RASTER_STYLE: mapboxgl.StyleSpecification = {
+  version: 8,
+  sources: {
+    osm: {
+      type: "raster",
+      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      tileSize: 256,
+      attribution: "© OpenStreetMap contributors",
+    },
+  },
+  layers: [{ id: "osm-tiles", type: "raster", source: "osm", minzoom: 0, maxzoom: 19 }],
+};
+
   const initMap = (token: string) => {
     if (!containerRef.current || mapRef.current) return;
-    if (!token) {
-      setTokenMissing(true);
-      return;
-    }
     setTokenMissing(false);
-    mapboxgl.accessToken = token;
+    let fellBackToOsm = false;
+    mapboxgl.accessToken = token || "pk.placeholder";
     const map = new mapboxgl.Map({
       container: containerRef.current,
-      style: `mapbox://styles/mapbox/${mapStyle}`,
+      style: token ? `mapbox://styles/mapbox/${mapStyle}` : OSM_RASTER_STYLE,
       center: [78.4867, 17.385],
-      zoom: compact ? 4.5 : 5,
+      zoom: compact ? 11.5 : 12.5,
     });
     map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), "top-right");
     map.on("load", () => map.resize());
+    map.on("error", () => {
+      if (!fellBackToOsm) {
+        fellBackToOsm = true;
+        map.setStyle(OSM_RASTER_STYLE);
+      }
+    });
     setTimeout(() => map.resize(), 350);
     mapRef.current = map;
   };
@@ -172,18 +188,32 @@ export function MapboxExplorer({
   };
 
   const searchMapboxPlace = async () => {
+    const qText = query.trim();
+    if (!qText) return;
     const token = getMapboxToken();
-    if (!token || !query.trim()) return;
     try {
-      const res = await fetch(
-        `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query.trim())}.json?limit=1&access_token=${encodeURIComponent(token)}`
+      if (token) {
+        const res = await fetch(
+          `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(qText)}.json?autocomplete=true&limit=1&access_token=${encodeURIComponent(token)}`
+        );
+        const data = await res.json();
+        const feat = data?.features?.[0];
+        if (feat?.center?.length === 2) {
+          const [lng, lat] = feat.center;
+          setLocMsg(`Map centered on: ${feat.place_name}`);
+          mapRef.current?.flyTo({ center: [lng, lat], zoom: 13, essential: true });
+          return;
+        }
+      }
+      const osmRes = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&q=${encodeURIComponent(qText)}`
       );
-      const data = await res.json();
-      const feat = data?.features?.[0];
-      if (feat?.center?.length === 2) {
-        const [lng, lat] = feat.center;
-        setLocMsg(`Map centered on: ${feat.place_name}`);
-        mapRef.current?.flyTo({ center: [lng, lat], zoom: 12, essential: true });
+      const osmData = await osmRes.json();
+      if (Array.isArray(osmData) && osmData[0]) {
+        const lat = Number(osmData[0].lat);
+        const lng = Number(osmData[0].lon);
+        setLocMsg(`Map centered on: ${osmData[0].display_name}`);
+        mapRef.current?.flyTo({ center: [lng, lat], zoom: 13, essential: true });
       }
     } catch {
       // Keep local spot filtering
