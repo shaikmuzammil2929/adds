@@ -13,3 +13,8 @@ build/
 backend/prisma/dev.db
 backend/prisma/dev.db-journal
 backend/uploads/
+android-app/local.properties
+android-app/.gradle/
+android-app/app/build/
+*.apk
+*.aab
