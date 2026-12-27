@@ -386,6 +386,80 @@ export default function AdminPanelPage() {
     { label: 'Net Revenue', val: `₹${(m.netPlatformRevenueInr || 0).toLocaleString()}`, target: 'revenue', icon: BarChart3, accent: 'from-violet-500 to-fuchsia-600', tag: 'Net' },
   ];
 
+const SIDEBAR_GROUPS: Array<{ label: string; key: ModuleKey; icon: any; matches: ModuleKey[]; subTabs?: Array<{ key: ModuleKey; label: string }> }> = [
+  { label: 'Dashboard', key: 'dashboard', icon: LayoutDashboard, matches: ['dashboard'] },
+  {
+    label: 'Website Settings',
+    key: 'cms',
+    icon: Globe,
+    matches: ['overview', 'cms', 'sections'],
+    subTabs: [
+      { key: 'cms', label: 'Website Content' },
+      { key: 'sections', label: 'Sections' },
+      { key: 'overview', label: 'Overview' },
+    ],
+  },
+  {
+    label: 'Users & Creators',
+    key: 'users',
+    icon: Users,
+    matches: ['users', 'creators'],
+    subTabs: [
+      { key: 'users', label: 'Users' },
+      { key: 'creators', label: 'Creators & Monetization' },
+    ],
+  },
+  {
+    label: 'Content Management',
+    key: 'reels',
+    icon: Layers,
+    matches: ['reels', 'media', 'photos', 'live', 'algorithm'],
+    subTabs: [
+      { key: 'reels', label: 'Reels' },
+      { key: 'media', label: 'Media Library (S3)' },
+      { key: 'photos', label: 'Photos & Stories' },
+      { key: 'live', label: 'Live' },
+      { key: 'algorithm', label: 'Reels Algorithm' },
+    ],
+  },
+  { label: 'Advertising', key: 'ads', icon: Megaphone, matches: ['ads'] },
+  {
+    label: 'Finance & Payments',
+    key: 'earnings',
+    icon: Wallet,
+    matches: ['earnings', 'withdrawals', 'payments', 'revenue'],
+    subTabs: [
+      { key: 'earnings', label: 'Earnings & Coins' },
+      { key: 'withdrawals', label: 'Withdrawals' },
+      { key: 'payments', label: 'Razorpay' },
+      { key: 'revenue', label: 'Revenue' },
+    ],
+  },
+  {
+    label: 'Reports & Analytics',
+    key: 'reports',
+    icon: BarChart3,
+    matches: ['reports', 'csv'],
+    subTabs: [
+      { key: 'reports', label: 'Reports' },
+      { key: 'csv', label: 'CSV Export / Import' },
+    ],
+  },
+  {
+    label: 'Admin Settings',
+    key: 'settings',
+    icon: Settings,
+    matches: ['admins', 'settings', 'audit'],
+    subTabs: [
+      { key: 'settings', label: 'Settings & Flags' },
+      { key: 'admins', label: 'Roles & RBAC' },
+      { key: 'audit', label: 'Audit Logs' },
+    ],
+  },
+];
+
+  const activeGroup = SIDEBAR_GROUPS.find((g) => g.matches.includes(active));
+
   const SidebarContent = () => (
     <>
       <div className="flex items-center justify-between p-2 mb-3 border-b border-purple-500/20">
@@ -393,29 +467,30 @@ export default function AdminPanelPage() {
           <img src="./logo.png" alt="R ADDS" className="w-9 h-9 rounded-lg object-cover" />
           <div>
             <div className="font-extrabold text-sm">R ADDS</div>
-            <div className="text-[11px] text-tfPink font-semibold">Admin Control</div>
+            <div className="text-[11px] text-tfPink font-semibold">Admin Console</div>
           </div>
         </div>
         <button className="md:hidden p-1" onClick={() => setMobileMenuOpen(false)}>
           <X size={18} />
         </button>
       </div>
-      <nav className="flex-1 space-y-0.5 overflow-y-auto">
-        {MODULES.map((mod) => {
-          const Icon = mod.icon;
+      <nav className="flex-1 space-y-1 overflow-y-auto">
+        {SIDEBAR_GROUPS.map((grp) => {
+          const Icon = grp.icon;
+          const isActive = grp.matches.includes(active);
           return (
             <button
-              key={mod.key}
+              key={grp.label}
               onClick={() => {
-                setActive(mod.key);
+                setActive(grp.key);
                 setMobileMenuOpen(false);
               }}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${
-                active === mod.key ? 'bg-tfPurple text-white' : 'text-[#B8B3CE] hover:bg-tfCard'
+              className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
+                isActive ? 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white shadow-lg shadow-purple-700/30' : 'text-[#B8B3CE] hover:bg-tfCard'
               }`}
             >
-              <Icon size={15} />
-              {mod.label}
+              <Icon size={16} />
+              <span className="flex-1 text-left">{grp.label}</span>
             </button>
           );
         })}
@@ -451,14 +526,14 @@ export default function AdminPanelPage() {
       )}
 
       {/* Main */}
-      <main className="flex-1 p-3 sm:p-4 md:p-6 overflow-y-auto min-w-0">
-        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-purple-500/20">
+      <main className="flex-1 p-3 sm:p-4 md:p-6 pb-24 md:pb-6 overflow-y-auto min-w-0">
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-4 border-b border-purple-500/20">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <button className="md:hidden p-2 rounded-xl bg-tfCard border border-purple-500/30 shrink-0" onClick={() => setMobileMenuOpen(true)} aria-label="Open menu">
                 <Menu size={18} />
               </button>
-              <h2 className="text-base sm:text-lg md:text-xl font-extrabold truncate">{MODULES.find((x) => x.key === active)?.label}</h2>
+              <h2 className="text-base sm:text-lg md:text-xl font-extrabold truncate">{activeGroup?.label || MODULES.find((x) => x.key === active)?.label}</h2>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
@@ -475,6 +550,24 @@ export default function AdminPanelPage() {
             {msg && <span className="text-xs text-amber-300 w-full sm:w-auto">{msg}</span>}
           </div>
         </header>
+
+        {activeGroup?.subTabs && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-3 mb-3">
+            {activeGroup.subTabs.map((st) => (
+              <button
+                key={st.key}
+                onClick={() => setActive(st.key)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 transition ${
+                  active === st.key
+                    ? 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white'
+                    : 'bg-tfCard text-[#B8B3CE] border border-purple-500/20'
+                }`}
+              >
+                {st.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* 1. DASHBOARD (20 Clickable KPI Cards - Grand SaaS View) */}
         {active === 'dashboard' && (
@@ -1359,6 +1452,39 @@ export default function AdminPanelPage() {
           </div>
         )}
       </main>
+
+      {/* Mobile Fixed 5-Button Footer: Dashboard | Users | Content | Finance | Ads */}
+      <nav
+        aria-label="Mobile Admin Footer"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 gap-1 px-2 py-2 bg-[#120829]/95 backdrop-blur-xl border-t border-purple-500/30"
+      >
+        {(
+          [
+            { label: 'Dashboard', target: 'dashboard' as ModuleKey, icon: LayoutDashboard, matches: ['dashboard'] },
+            { label: 'Users', target: 'users' as ModuleKey, icon: Users, matches: ['users', 'creators'] },
+            { label: 'Content', target: 'reels' as ModuleKey, icon: Film, matches: ['reels', 'media', 'photos', 'live', 'algorithm'] },
+            { label: 'Finance', target: 'earnings' as ModuleKey, icon: Wallet, matches: ['earnings', 'withdrawals', 'payments', 'revenue'] },
+            { label: 'Ads', target: 'ads' as ModuleKey, icon: Megaphone, matches: ['ads'] },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const isSelected = (tab.matches as readonly string[]).includes(active);
+          return (
+            <button
+              key={tab.label}
+              onClick={() => setActive(tab.target)}
+              className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-bold transition ${
+                isSelected
+                  ? 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white shadow-md shadow-purple-700/40'
+                  : 'text-[#B8B3CE]'
+              }`}
+            >
+              <Icon size={17} />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }

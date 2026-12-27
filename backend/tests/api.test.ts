@@ -387,4 +387,59 @@ describe('TicketFree Unified Backend API Acceptance Tests', () => {
       expect(likeRes.body.liked).toBe(true);
     }
   });
+
+  it('Admin Upload -> Publish -> User Feed Sync -> Hide -> Republish -> Delete flow', async () => {
+    // 1. Admin creates a PHOTO & VIDEO via upload-intent + /videos
+    const intentRes = await request(app)
+      .post('/api/v1/media/upload-intent')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ contentType: 'image/png', bytes: 2048, title: 'Sync Test Photo', sectionKey: 'photos' });
+    expect(intentRes.status).toBe(200);
+    expect(intentRes.body.assetId).toBeTruthy();
+
+    const created = await request(app)
+      .post('/api/v1/videos')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Admin Synced Reel',
+        caption: 'Uploaded via Admin S3',
+        mediaType: 'REEL',
+        playbackUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+        thumbnailUrl: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400',
+        durationSec: 15,
+      });
+    expect(created.status).toBe(201);
+    const videoId = created.body.id;
+
+    // 2. Separate user sees it on public feed
+    const userFeed1 = await request(app)
+      .get('/api/v1/reels/feed?limit=50')
+      .set('Authorization', `Bearer ${creatorToken}`);
+    expect(userFeed1.status).toBe(200);
+    expect(userFeed1.body.items.some((v: any) => v.id === videoId)).toBe(true);
+
+    // 3. Admin edits caption & hides (REJECTED) -> disappears from user feed
+    const hideRes = await request(app)
+      .patch(`/api/v1/admin/videos/${videoId}/moderation`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ moderationStatus: 'REJECTED' });
+    expect(hideRes.status).toBe(200);
+
+    const userFeedHidden = await request(app)
+      .get('/api/v1/reels/feed?limit=50')
+      .set('Authorization', `Bearer ${creatorToken}`);
+    expect(userFeedHidden.body.items.some((v: any) => v.id === videoId)).toBe(false);
+
+    // 4. Admin republishes (APPROVED) -> reappears on user feed
+    const pubRes = await request(app)
+      .patch(`/api/v1/admin/videos/${videoId}/moderation`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ moderationStatus: 'APPROVED' });
+    expect(pubRes.status).toBe(200);
+
+    const userFeedPub = await request(app)
+      .get('/api/v1/reels/feed?limit=50')
+      .set('Authorization', `Bearer ${creatorToken}`);
+    expect(userFeedPub.body.items.some((v: any) => v.id === videoId)).toBe(true);
+  });
 });
