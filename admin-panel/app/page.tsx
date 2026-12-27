@@ -86,6 +86,8 @@ export default function AdminPanelPage() {
   const [csvImportText, setCsvImportText] = useState('sectionKey,title,description\npromo_banner,Festival Offer,Flat 20% OFF');
   const [csvPreview, setCsvPreview] = useState<any>(null);
   const [editVideo, setEditVideo] = useState<any>(null);
+  const [editMedia, setEditMedia] = useState<any>(null);
+  const [userFilter, setUserFilter] = useState<'all' | 'creators' | 'pending' | 'blocked'>('all');
 
   const syncStore = (key: string, items: any[]) => {
     try {
@@ -783,20 +785,8 @@ const SIDEBAR_GROUPS: Array<{ label: string; key: ModuleKey; icon: any; matches:
                     <span>{a.sectionKey} ({a.aspectRatio})</span>
                     <div className="flex gap-2">
                       <button
-                        onClick={async () => {
-                          const newTitle = window.prompt('Edit Media Title:', a.title);
-                          if (!newTitle) return;
-                          if (previewMode) {
-                            const next = mediaAssets.map((x) => (x.id === a.id ? { ...x, title: newTitle } : x));
-                            setMediaAssets(next);
-                            syncStore('radds_media_assets', next);
-                            setMsg('Media updated!');
-                            return;
-                          }
-                          await adminFetch(`/media/${a.id}`, { method: 'PATCH', body: JSON.stringify({ title: newTitle }) });
-                          loadAll();
-                        }}
-                        className="text-tfBlue font-bold"
+                        onClick={() => setEditMedia({ ...a })}
+                        className="px-3 py-1 rounded-lg bg-tfBlue/20 text-tfBlue font-bold text-xs"
                       >
                         Edit
                       </button>
@@ -824,39 +814,144 @@ const SIDEBAR_GROUPS: Array<{ label: string; key: ModuleKey; icon: any; matches:
           </div>
         )}
 
-        {/* 6. USER MANAGEMENT */}
-        {active === 'users' && (
-          <div className="space-y-2">
-            {users.map((u) => (
-              <div key={u.id} className="bg-tfCard p-4 rounded-xl border border-purple-500/20 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="font-bold text-sm">@{u.username} • {u.displayName} {u.isVerified && '✓'}</div>
-                  <div className="text-xs text-[#B8B3CE]">{u.role} • {u.status} • Followers: {u.creatorProfile?.followersCount || 0} • Watch Mins: {u.creatorProfile?.totalWatchMinutes || 0}</div>
+        {/* 6. USER MANAGEMENT (matches image copy 54 & 55) */}
+        {active === 'users' && (() => {
+          const filteredUsers = users.filter((u) => {
+            if (userFilter === 'creators') return ['CREATOR', 'INFLUENCER'].includes(u.role);
+            if (userFilter === 'pending') return u.status === 'PENDING';
+            if (userFilter === 'blocked') return u.status === 'SUSPENDED' || u.status === 'BLOCKED';
+            return true;
+          });
+          const totalCreators = users.filter((u) => ['CREATOR', 'INFLUENCER'].includes(u.role)).length;
+          const activeCount = users.filter((u) => u.status === 'ACTIVE').length;
+          const pendingCount = users.filter((u) => u.status === 'PENDING').length;
+
+          return (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: 'all', label: 'All Users' },
+                      { id: 'creators', label: 'Creators' },
+                      { id: 'pending', label: 'Pending Approvals' },
+                      { id: 'blocked', label: 'Blocked Accounts' },
+                    ] as const
+                  ).map((ft) => (
+                    <button
+                      key={ft.id}
+                      onClick={() => setUserFilter(ft.id)}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
+                        userFilter === ft.id
+                          ? 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white'
+                          : 'bg-tfCard text-[#B8B3CE] border border-purple-500/20'
+                      }`}
+                    >
+                      {ft.label}
+                    </button>
+                  ))}
                 </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={async () => {
-                      await adminFetch(`/admin/users/${u.id}/status`, { method: 'PATCH', body: JSON.stringify({ isVerified: !u.isVerified, reason: 'Admin toggle' }) });
-                      loadAll();
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-tfBlue/20 text-tfBlue text-xs font-bold"
-                  >
-                    {u.isVerified ? 'Unverify' : 'Verify'}
-                  </button>
-                  <button
-                    onClick={async () => {
-                      await adminFetch(`/admin/users/${u.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE', reason: 'Admin action' }) });
-                      loadAll();
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-300 text-xs font-bold"
-                  >
-                    {u.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
-                  </button>
+                <button
+                  onClick={() => {
+                    const csv = ['Username,DisplayName,Role,Status,Verified'].concat(
+                      filteredUsers.map((u) => `${u.username},${u.displayName || ''},${u.role},${u.status},${u.isVerified}`)
+                    ).join('\n');
+                    const blob = new Blob([csv], { type: 'text/csv' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'radds-users.csv';
+                    a.click();
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-tfCard border border-purple-500/30 text-xs font-bold flex items-center gap-1.5"
+                >
+                  <Download size={14} /> Export CSV
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {[
+                  { label: 'Total Users', val: users.length },
+                  { label: 'Active Users', val: activeCount },
+                  { label: 'Creators', val: totalCreators },
+                  { label: 'Pending Approvals', val: pendingCount },
+                ].map((stat) => (
+                  <div key={stat.label} className="bg-tfCard p-3.5 rounded-2xl border border-purple-500/25">
+                    <div className="text-[11px] text-[#B8B3CE]">{stat.label}</div>
+                    <div className="text-xl font-black mt-1">{stat.val}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="bg-tfCard rounded-2xl border border-purple-500/25 overflow-hidden">
+                <div className="hidden md:grid grid-cols-12 gap-2 px-4 py-3 text-[11px] font-bold text-[#B8B3CE] border-b border-purple-500/20 bg-tfSecondary/60">
+                  <div className="col-span-4">User</div>
+                  <div className="col-span-2">Role</div>
+                  <div className="col-span-2">Joined</div>
+                  <div className="col-span-2">Status</div>
+                  <div className="col-span-2 text-right">Actions</div>
+                </div>
+                <div className="divide-y divide-purple-500/15">
+                  {filteredUsers.map((u) => {
+                    const initials = (u.displayName || u.username || 'U').slice(0, 2).toUpperCase();
+                    return (
+                      <div key={u.id} className="grid grid-cols-1 md:grid-cols-12 gap-3 px-4 py-3 items-center">
+                        <div className="md:col-span-4 flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#7C3AED] to-[#EC4899] flex items-center justify-center text-xs font-black shrink-0">
+                            {initials}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-bold text-sm truncate">
+                              {u.displayName || u.username} {u.isVerified && '✓'}
+                            </div>
+                            <div className="text-xs text-[#B8B3CE] truncate">@{u.username}</div>
+                          </div>
+                        </div>
+                        <div className="md:col-span-2">
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-purple-500/40 bg-purple-500/15 text-purple-200">
+                            {u.role}
+                          </span>
+                        </div>
+                        <div className="md:col-span-2 text-xs text-[#B8B3CE]">
+                          {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : 'Active'}
+                        </div>
+                        <div className="md:col-span-2">
+                          <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                            u.status === 'ACTIVE'
+                              ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                              : 'border-red-500/40 bg-red-500/15 text-red-300'
+                          }`}>
+                            {u.status}
+                          </span>
+                        </div>
+                        <div className="md:col-span-2 flex md:justify-end gap-2">
+                          <button
+                            onClick={async () => {
+                              await adminFetch(`/admin/users/${u.id}/status`, { method: 'PATCH', body: JSON.stringify({ isVerified: !u.isVerified, reason: 'Admin toggle' }) });
+                              loadAll();
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-tfBlue/20 text-tfBlue text-xs font-bold"
+                          >
+                            {u.isVerified ? 'Unverify' : 'Verify'}
+                          </button>
+                          <button
+                            onClick={async () => {
+                              await adminFetch(`/admin/users/${u.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE', reason: 'Admin action' }) });
+                              loadAll();
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-red-500/20 text-red-300 text-xs font-bold"
+                          >
+                            {u.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-            ))}
-          </div>
-        )}
+            </div>
+          );
+        })()}
 
         {/* 7 & 8. REELS, PHOTOS & STORIES MANAGEMENT */}
         {(active === 'reels' || active === 'photos') && (
@@ -1485,6 +1580,15 @@ const SIDEBAR_GROUPS: Array<{ label: string; key: ModuleKey; icon: any; matches:
                 <X size={18} />
               </button>
             </div>
+            {(editVideo.playbackUrl || editVideo.thumbnailUrl) && (
+              <div className="rounded-xl overflow-hidden bg-black border border-purple-500/30 max-h-48 flex items-center justify-center">
+                {String(editVideo.playbackUrl || '').match(/\.mp4|video/i) ? (
+                  <video src={editVideo.playbackUrl} poster={editVideo.thumbnailUrl} controls className="w-full max-h-48 object-contain" />
+                ) : (
+                  <img src={editVideo.thumbnailUrl || editVideo.playbackUrl} alt={editVideo.title} className="w-full max-h-48 object-cover" />
+                )}
+              </div>
+            )}
             <input
               className="w-full bg-tfCard border border-purple-500/25 rounded-xl px-3 py-2 text-xs"
               placeholder="Title"
@@ -1541,6 +1645,136 @@ const SIDEBAR_GROUPS: Array<{ label: string; key: ModuleKey; icon: any; matches:
               <button type="submit" className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-xs font-bold">
                 Save Changes
               </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Media Library Asset Modal */}
+      {editMedia && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setEditMedia(null)}>
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (previewMode) {
+                const next = mediaAssets.map((x) => (x.id === editMedia.id ? editMedia : x));
+                setMediaAssets(next);
+                syncStore('radds_media_assets', next);
+                setEditMedia(null);
+                setMsg('Media updated & synced to website!');
+                return;
+              }
+              await adminFetch(`/media/${editMedia.id}`, {
+                method: 'PATCH',
+                body: JSON.stringify({
+                  title: editMedia.title,
+                  sectionKey: editMedia.sectionKey,
+                  aspectRatio: editMedia.aspectRatio,
+                  url: editMedia.url,
+                }),
+              });
+              setEditMedia(null);
+              setMsg('Media updated & synced!');
+              loadAll();
+            }}
+            className="w-full max-w-lg bg-tfSecondary border border-purple-500/40 rounded-2xl p-5 space-y-3 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-extrabold text-sm">Edit Media Asset</h3>
+              <button type="button" onClick={() => setEditMedia(null)} className="p-1 text-[#B8B3CE] hover:text-white">
+                <X size={18} />
+              </button>
+            </div>
+            {editMedia.url && (
+              <div className="rounded-xl overflow-hidden bg-black border border-purple-500/30 max-h-44 flex items-center justify-center">
+                {editMedia.mediaType === 'VIDEO' ? (
+                  <video src={editMedia.url} controls className="w-full max-h-44 object-contain" />
+                ) : (
+                  <img src={editMedia.url} alt={editMedia.title} className="w-full max-h-44 object-cover" />
+                )}
+              </div>
+            )}
+            <input
+              className="w-full bg-tfCard border border-purple-500/25 rounded-xl px-3 py-2 text-xs"
+              placeholder="Media Title"
+              value={editMedia.title || ''}
+              onChange={(e) => setEditMedia({ ...editMedia, title: e.target.value })}
+              required
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                className="bg-tfCard border border-purple-500/25 rounded-xl px-3 py-2 text-xs"
+                value={editMedia.sectionKey || 'hero'}
+                onChange={(e) => setEditMedia({ ...editMedia, sectionKey: e.target.value })}
+              >
+                <option value="hero">Hero Banner</option>
+                <option value="reels">Reels Cover</option>
+                <option value="ads">Ad Creative</option>
+                <option value="categories">Categories</option>
+              </select>
+              <select
+                className="bg-tfCard border border-purple-500/25 rounded-xl px-3 py-2 text-xs"
+                value={editMedia.aspectRatio || '16:9'}
+                onChange={(e) => setEditMedia({ ...editMedia, aspectRatio: e.target.value })}
+              >
+                <option value="16:9">16:9 Banner</option>
+                <option value="9:16">9:16 Reel</option>
+                <option value="1:1">1:1 Avatar</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] text-[#B8B3CE] mb-1">Upload Replacement Image or Video (AWS S3)</label>
+              <input
+                type="file"
+                accept="image/*,video/*"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  try {
+                    setMsg('Uploading replacement file...');
+                    const uploaded = await uploadFileToStorage(file, editMedia.sectionKey || 'media');
+                    setEditMedia((prev: any) => ({
+                      ...prev,
+                      url: uploaded.url,
+                      mediaType: file.type.startsWith('video') ? 'VIDEO' : 'IMAGE',
+                    }));
+                    setMsg('Uploaded! Click Save Changes.');
+                  } catch (err: any) {
+                    setMsg(err.message || 'Upload failed');
+                  }
+                }}
+                className="text-xs text-[#B8B3CE]"
+              />
+            </div>
+            <div className="flex justify-between items-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  if (previewMode) {
+                    const next = mediaAssets.filter((x) => x.id !== editMedia.id);
+                    setMediaAssets(next);
+                    syncStore('radds_media_assets', next);
+                    setEditMedia(null);
+                    setMsg('Media deleted!');
+                    return;
+                  }
+                  await adminFetch(`/media/${editMedia.id}`, { method: 'DELETE' });
+                  setEditMedia(null);
+                  loadAll();
+                }}
+                className="px-3 py-2 rounded-xl bg-red-500/20 text-red-300 text-xs font-bold"
+              >
+                Delete
+              </button>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setEditMedia(null)} className="px-4 py-2 rounded-xl bg-white/10 text-xs font-bold">
+                  Cancel
+                </button>
+                <button type="submit" className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-xs font-bold">
+                  Save Changes
+                </button>
+              </div>
             </div>
           </form>
         </div>
