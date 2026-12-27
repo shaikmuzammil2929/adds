@@ -37,6 +37,7 @@ model User {
   videos              Video[]
   likes               VideoLike[]
   comments            Comment[]
+  commentLikes        CommentLike[]
   savedVideos         SavedVideo[]
   followers           Follow[] @relation("FollowingUser")
   following           Follow[] @relation("FollowerUser")
@@ -177,14 +178,32 @@ model SavedVideo {
 }
 
 model Comment {
+  id         String        @id @default(cuid())
+  videoId    String
+  userId     String
+  parentId   String?
+  text       String
+  likesCount Int           @default(0)
+  isPinned   Boolean       @default(false)
+  isHidden   Boolean       @default(false)
+  createdAt  DateTime      @default(now())
+  video      Video         @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  likes      CommentLike[]
+
+  @@index([videoId, createdAt])
+  @@index([parentId])
+}
+
+model CommentLike {
   id        String   @id @default(cuid())
-  videoId   String
+  commentId String
   userId    String
-  text      String
-  isHidden  Boolean  @default(false)
   createdAt DateTime @default(now())
-  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
 }
 
 model Follow {

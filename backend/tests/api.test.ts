@@ -334,4 +334,50 @@ describe('TicketFree Unified Backend API Acceptance Tests', () => {
     expect(resetUser.status).toBe(200);
     expect(resetUser.body.reset).toBe(true);
   });
+
+  it('Reels Engine APIs: /reels/feed, /reels/trending, /reels/:id/view, comments reply/like, /search, and /media/public', async () => {
+    const [reelsFeed, trending, pubMedia, searchRes] = await Promise.all([
+      request(app).get('/api/v1/reels/feed').set('Authorization', `Bearer ${creatorToken}`),
+      request(app).get('/api/v1/reels/trending'),
+      request(app).get('/api/v1/media/public'),
+      request(app).get('/api/v1/search?q=food').set('Authorization', `Bearer ${creatorToken}`),
+    ]);
+    expect(reelsFeed.status).toBe(200);
+    expect(Array.isArray(reelsFeed.body.items)).toBe(true);
+    expect(trending.status).toBe(200);
+    expect(Array.isArray(trending.body.items)).toBe(true);
+    expect(pubMedia.status).toBe(200);
+    expect(Array.isArray(pubMedia.body.items)).toBe(true);
+    expect(searchRes.status).toBe(200);
+    expect(Array.isArray(searchRes.body.videos)).toBe(true);
+
+    const videoId = reelsFeed.body.items[0]?.id;
+    if (videoId) {
+      const viewRes = await request(app)
+        .post(`/api/v1/reels/${videoId}/view`)
+        .set('Authorization', `Bearer ${creatorToken}`)
+        .send({ watchDuration: 12, videoDuration: 15 });
+      expect(viewRes.status).toBe(200);
+      expect(typeof viewRes.body.rawViews).toBe('number');
+
+      const cRes = await request(app)
+        .post(`/api/v1/reels/${videoId}/comments`)
+        .set('Authorization', `Bearer ${creatorToken}`)
+        .send({ text: 'Awesome reel!' });
+      expect(cRes.status).toBe(201);
+      const commentId = cRes.body.id;
+
+      const replyRes = await request(app)
+        .post(`/api/v1/comments/${commentId}/reply`)
+        .set('Authorization', `Bearer ${creatorToken}`)
+        .send({ text: 'Thanks!' });
+      expect(replyRes.status).toBe(201);
+
+      const likeRes = await request(app)
+        .post(`/api/v1/comments/${commentId}/like`)
+        .set('Authorization', `Bearer ${creatorToken}`);
+      expect(likeRes.status).toBe(200);
+      expect(likeRes.body.liked).toBe(true);
+    }
+  });
 });

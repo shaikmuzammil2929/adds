@@ -1,9 +1,11 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
   FlatList,
   TouchableOpacity,
+  Pressable,
+  Image,
   StyleSheet,
   Dimensions,
   ActivityIndicator,
@@ -31,6 +33,9 @@ export default function HomeFeedScreen() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isScreenFocused, setIsScreenFocused] = useState(true);
   const [muted, setMuted] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const lastTapRef = useRef<number>(0);
+  const watchStartRef = useRef<number>(Date.now());
 
   useFocusEffect(
     useCallback(() => {
@@ -95,17 +100,40 @@ export default function HomeFeedScreen() {
   };
 
   const renderItem = ({ item, index }: { item: any; index: number }) => {
-    const shouldPlay = isScreenFocused && index === activeIndex;
+    const isActive = index === activeIndex;
+    const inPlayerWindow = Math.abs(index - activeIndex) <= 1;
+    const shouldPlay = isScreenFocused && isActive && !paused;
+
+    const handleVideoPress = () => {
+      const now = Date.now();
+      if (now - lastTapRef.current < 280) {
+        if (!item.isLiked) handleLike(item.id);
+      } else {
+        setPaused((p) => !p);
+      }
+      lastTapRef.current = now;
+    };
+
     return (
       <View style={styles.videoContainer}>
-        <Video
-          source={{ uri: item.playbackUrl }}
-          style={StyleSheet.absoluteFill}
-          resizeMode={ResizeMode.COVER}
-          shouldPlay={shouldPlay}
-          isLooping
-          isMuted={muted}
-        />
+        <Pressable style={StyleSheet.absoluteFill} onPress={handleVideoPress}>
+          {inPlayerWindow ? (
+            <Video
+              source={{ uri: item.playbackUrl }}
+              posterSource={item.thumbnailUrl ? { uri: item.thumbnailUrl } : undefined}
+              usePoster={Boolean(item.thumbnailUrl)}
+              style={StyleSheet.absoluteFill}
+              resizeMode={ResizeMode.COVER}
+              shouldPlay={shouldPlay}
+              isLooping
+              isMuted={muted}
+            />
+          ) : item.thumbnailUrl ? (
+            <Image source={{ uri: item.thumbnailUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          ) : (
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: '#0E0724' }]} />
+          )}
+        </Pressable>
 
         {/* Top gradient & Mute control */}
         <TouchableOpacity style={styles.muteBtn} onPress={() => setMuted(!muted)}>
@@ -218,7 +246,19 @@ export default function HomeFeedScreen() {
           decelerationRate="fast"
           onMomentumScrollEnd={(e) => {
             const idx = Math.round(e.nativeEvent.contentOffset.y / (SCREEN_HEIGHT - 120));
-            setActiveIndex(idx);
+            if (idx !== activeIndex) {
+              const prev = videos[activeIndex];
+              const watchDuration = Math.max(1, Math.round((Date.now() - watchStartRef.current) / 1000));
+              if (prev?.id) {
+                apiFetch(`/reels/${prev.id}/view`, {
+                  method: 'POST',
+                  body: JSON.stringify({ watchDuration, videoDuration: prev.durationSec || 15 }),
+                }).catch(() => {});
+              }
+              watchStartRef.current = Date.now();
+              setPaused(false);
+              setActiveIndex(idx);
+            }
           }}
         />
       )}

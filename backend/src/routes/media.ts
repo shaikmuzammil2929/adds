@@ -20,6 +20,20 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage, limits: { fileSize: 100 * 1024 * 1024 } });
 
+router.get('/public', async (req, res) => {
+  const mediaType = req.query.mediaType as string | undefined;
+  const sectionKey = req.query.sectionKey as string | undefined;
+  const items = await prisma.mediaAsset.findMany({
+    where: {
+      ...(mediaType && mediaType !== 'ALL' ? { mediaType } : {}),
+      ...(sectionKey && sectionKey !== 'ALL' ? { sectionKey } : {}),
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 50,
+  });
+  res.json({ items });
+});
+
 router.get('/', authenticate, async (req, res) => {
   const mediaType = req.query.mediaType as string | undefined;
   const sectionKey = req.query.sectionKey as string | undefined;

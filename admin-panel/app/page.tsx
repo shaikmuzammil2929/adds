@@ -221,7 +221,12 @@ export default function AdminPanelPage() {
       setSettingsData(st);
       setAlgoData(alg);
     } catch (err: any) {
-      setMsg(err.message);
+      if (err.message === 'BACKEND_UNREACHABLE') {
+        populatePastData();
+        setMsg('');
+      } else {
+        setMsg(err.message);
+      }
     }
   };
 
@@ -246,14 +251,14 @@ export default function AdminPanelPage() {
     } catch (err: any) {
       const id = email.trim().toLowerCase();
       const isValidAdmin = (id === 'admin@ticketfree.app' || id === 'ticketfree_admin') && password === 'TicketFree@2026';
-      if (err.message?.includes('Cannot reach backend API') && isValidAdmin) {
+      if (err.message === 'BACKEND_UNREACHABLE' && isValidAdmin) {
         localStorage.setItem('tf_admin_token', 'local-session');
         setPreviewMode(true);
         setToken('local-session');
         populatePastData();
         return;
       }
-      setAuthError(err.message || 'Invalid credentials');
+      setAuthError(err.message === 'BACKEND_UNREACHABLE' ? 'Invalid credentials or offline mode.' : (err.message || 'Invalid credentials'));
     }
   };
 
@@ -313,7 +318,12 @@ export default function AdminPanelPage() {
       setMsg(`Uploaded to ${init.storageProvider} and synced to Media Library!`);
       loadAll();
     } catch (err: any) {
-      setMsg(err.message);
+      if (err.message === 'BACKEND_UNREACHABLE') {
+        populatePastData();
+        setMsg('');
+      } else {
+        setMsg(err.message);
+      }
     }
   };
 

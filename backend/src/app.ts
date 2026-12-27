@@ -25,6 +25,8 @@ import monetizationRoutes from './routes/monetization';
 import shopRoutes from './routes/shop';
 import cmsRoutes from './routes/cms';
 import mediaRoutes from './routes/media';
+import reelsRoutes from './routes/reels';
+import searchRoutes from './routes/search';
 
 export function createApp() {
   const app = express();
@@ -91,6 +93,8 @@ export function createApp() {
   app.use('/api/v1/shop', shopRoutes);
   app.use('/api/v1/cms', cmsRoutes);
   app.use('/api/v1/media', mediaRoutes);
+  app.use('/api/v1', reelsRoutes);
+  app.use('/api/v1/search', searchRoutes);
 
   return app;
 }

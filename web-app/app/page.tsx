@@ -370,6 +370,31 @@ export default function RAddsApp() {
     const apiBase = process.env.NEXT_PUBLIC_API_URL;
     if (!apiBase || apiBase.includes("your-backend-domain.com")) return;
     const token = typeof window !== "undefined" ? localStorage.getItem("radds_access_token") : null;
+    fetch(`${apiBase}/media/public`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.items) && data.items.length > 0) {
+          const mediaPosts = data.items.map((m: any) => ({
+            id: `media-${m.id}`,
+            creator: "@radds_official",
+            caption: m.title || m.altText || "R ADDS Featured Media",
+            hashtags: `#radds #${m.sectionKey || "featured"}`,
+            sound: "Original Sound - R ADDS",
+            likes: 0,
+            comments: 0,
+            shares: 0,
+            liked: false,
+            image: m.mediaType === "VIDEO" ? (m.thumbnailUrl || "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=700") : m.url,
+            videoUrl: m.mediaType === "VIDEO" ? m.url : undefined,
+            viewsLabel: "Featured",
+          }));
+          setPosts((prev) => {
+            const existingIds = new Set(prev.map((p) => p.id));
+            return [...prev, ...mediaPosts.filter((mp: any) => !existingIds.has(mp.id))];
+          });
+        }
+      })
+      .catch(() => {});
     fetch(`${apiBase}/feed?tab=for_you`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
