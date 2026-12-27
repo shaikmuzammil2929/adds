@@ -262,44 +262,53 @@ export default function AdminPanelPage() {
     }
   };
 
-  const handleS3FileUpload = async (file: File) => {
+  const uploadFileToStorage = async (file: File, folder = 'general'): Promise<{ url: string; storageProvider: string; storageKey: string }> => {
     if (previewMode) {
-      const reader = new FileReader();
-      reader.onload = () => {
+      const dataUrl = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.readAsDataURL(file);
+      });
+      return { url: dataUrl, storageProvider: 'LOCAL_PREVIEW', storageKey: file.name };
+    }
+    const init = await adminFetch('/media/upload-init', {
+      method: 'POST',
+      body: JSON.stringify({ filename: file.name, contentType: file.type || 'application/octet-stream', folder }),
+    });
+    let finalUrl = init.playbackUrl;
+    if (init.mode === 'S3_PRESIGNED') {
+      const putRes = await fetch(init.uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+      if (!putRes.ok) throw new Error('S3 upload failed (check CORS or bucket policy).');
+    } else {
+      const fd = new FormData();
+      fd.append('file', file);
+      const baseOrigin = getApiUrl().replace(/\/api\/v1$/, '');
+      const upRes = await fetch(`${baseOrigin}${init.uploadUrl}`, { method: 'POST', body: fd });
+      const upData = await upRes.json();
+      finalUrl = `${baseOrigin}${upData.url}`;
+    }
+    return { url: finalUrl, storageProvider: init.storageProvider, storageKey: init.storageKey };
+  };
+
+  const handleS3FileUpload = async (file: File) => {
+    try {
+      setMsg('Uploading to AWS S3...');
+      const uploaded = await uploadFileToStorage(file, mediaForm.sectionKey);
+      if (previewMode) {
         const newItem = {
           id: `med-${Date.now()}`,
           title: mediaForm.title || file.name,
           mediaType: file.type.startsWith('video') ? 'VIDEO' : 'IMAGE',
           sectionKey: mediaForm.sectionKey,
           aspectRatio: mediaForm.aspectRatio,
-          url: String(reader.result || ''),
+          url: uploaded.url,
         };
         const next = [newItem, ...mediaAssets];
         setMediaAssets(next);
         syncStore('radds_media_assets', next);
         setMediaForm({ ...mediaForm, title: '', url: '' });
         setMsg('Media uploaded & synced to website!');
-      };
-      reader.readAsDataURL(file);
-      return;
-    }
-    try {
-      setMsg('Initializing secure S3 upload...');
-      const init = await adminFetch('/media/upload-init', {
-        method: 'POST',
-        body: JSON.stringify({ filename: file.name, contentType: file.type || 'image/png', folder: mediaForm.sectionKey }),
-      });
-
-      let finalUrl = init.playbackUrl;
-      if (init.mode === 'S3_PRESIGNED') {
-        const putRes = await fetch(init.uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
-        if (!putRes.ok) throw new Error('S3 upload failed (check CORS or bucket policy).');
-      } else {
-        const fd = new FormData();
-        fd.append('file', file);
-        const upRes = await fetch(`${API_URL.replace('/api/v1', '')}${init.uploadUrl}`, { method: 'POST', body: fd });
-        const upData = await upRes.json();
-        finalUrl = `${API_URL.replace('/api/v1', '')}${upData.url}`;
+        return;
       }
 
       await adminFetch('/media', {
@@ -310,12 +319,12 @@ export default function AdminPanelPage() {
           sectionKey: mediaForm.sectionKey,
           aspectRatio: mediaForm.aspectRatio,
           fileSizeBytes: file.size,
-          storageProvider: init.storageProvider,
-          storageKey: init.storageKey,
-          url: finalUrl,
+          storageProvider: uploaded.storageProvider,
+          storageKey: uploaded.storageKey,
+          url: uploaded.url,
         }),
       });
-      setMsg(`Uploaded to ${init.storageProvider} and synced to Media Library!`);
+      setMsg(`Uploaded to ${uploaded.storageProvider} and synced to Media Library!`);
       loadAll();
     } catch (err: any) {
       if (err.message === 'BACKEND_UNREACHABLE') {
@@ -842,12 +851,21 @@ export default function AdminPanelPage() {
                 <input
                   type="file"
                   accept="image/*,video/*"
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (!file) return;
-                    const reader = new FileReader();
-                    reader.onload = () => setContentForm((prev) => ({ ...prev, thumbnailUrl: String(reader.result || ''), title: prev.title || file.name }));
-                    reader.readAsDataURL(file);
+                    try {
+                      setMsg('Uploading file to AWS S3...');
+                      const uploaded = await uploadFileToStorage(file, active === 'photos' ? 'photos' : 'reels');
+                      setContentForm((prev) => ({
+                        ...prev,
+                        thumbnailUrl: uploaded.url,
+                        title: prev.title || file.name,
+                      }));
+                      setMsg(`Ready! Uploaded to ${uploaded.storageProvider}. Click Upload & Publish to go live.`);
+                    } catch (err: any) {
+                      setMsg(err.message || 'Upload failed');
+                    }
                   }}
                   className="text-xs text-[#B8B3CE]"
                 />

@@ -67,7 +67,7 @@ export function MapboxExplorer({
   const [locMsg, setLocMsg] = useState("");
   const [tokenMissing, setTokenMissing] = useState(false);
   const [tokenInput, setTokenInput] = useState("");
-  const [mapStyle, setMapStyle] = useState<"dark-v11" | "streets-v12" | "satellite-streets-v12">("dark-v11");
+  const [mapStyle, setMapStyle] = useState<"streets-v12" | "satellite-streets-v12" | "dark-v11">("streets-v12");
 
   const visibleSpots = spots.filter((s) => {
     if (filterType !== "ALL" && s.type !== filterType) return false;
@@ -98,6 +98,7 @@ export function MapboxExplorer({
     });
     map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), "top-right");
     map.on("load", () => map.resize());
+    setTimeout(() => map.resize(), 350);
     mapRef.current = map;
   };
 

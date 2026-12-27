@@ -35,6 +35,7 @@ function ReelCard({
   index,
   muted,
   onToggleMute,
+  onUnmute,
   onLike,
   onShare,
   onComment,
@@ -47,6 +48,7 @@ function ReelCard({
   index: number;
   muted: boolean;
   onToggleMute: () => void;
+  onUnmute: () => void;
   onLike: () => void;
   onShare: () => void;
   onComment: () => void;
@@ -58,9 +60,13 @@ function ReelCard({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [srcIndex, setSrcIndex] = useState(0);
   const watchStartRef = useRef<number | null>(null);
 
-  const videoSrc = item.videoUrl || SAMPLE_VIDEOS[index % SAMPLE_VIDEOS.length];
+  const videoSrc =
+    srcIndex === 0 && item.videoUrl
+      ? item.videoUrl
+      : SAMPLE_VIDEOS[(index + srcIndex) % SAMPLE_VIDEOS.length];
 
   useEffect(() => {
     const el = containerRef.current;
@@ -70,9 +76,13 @@ function ReelCard({
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
             watchStartRef.current = Date.now();
-            vid.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+            vid.play().then(() => setPlaying(true)).catch(() => {
+              // If unmuted autoplay is blocked by browser before user gesture, start muted and play
+              vid.muted = true;
+              vid.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+            });
           } else {
             if (watchStartRef.current) {
               const watchedSec = Math.round((Date.now() - watchStartRef.current) / 1000);
@@ -84,7 +94,7 @@ function ReelCard({
           }
         }
       },
-      { threshold: [0.65] }
+      { threshold: [0.55] }
     );
 
     observer.observe(el);
@@ -94,6 +104,10 @@ function ReelCard({
   const togglePlay = () => {
     const vid = videoRef.current;
     if (!vid) return;
+    if (muted) {
+      vid.muted = false;
+      onUnmute();
+    }
     if (vid.paused) {
       vid.play().then(() => setPlaying(true)).catch(() => {});
     } else {
@@ -114,9 +128,14 @@ function ReelCard({
         ref={videoRef}
         src={videoSrc}
         poster={item.image}
+        autoPlay={index === 0}
+        preload="auto"
         loop
         playsInline
         muted={muted}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onError={() => setSrcIndex((s) => (s < SAMPLE_VIDEOS.length ? s + 1 : s))}
         onClick={togglePlay}
         className="w-full h-full object-cover cursor-pointer"
       />
@@ -136,6 +155,18 @@ function ReelCard({
 
       {/* Top-Right Video Controls */}
       <div className="absolute top-14 right-3 z-20 flex items-center gap-2">
+        {muted && (
+          <button
+            onClick={() => {
+              if (videoRef.current) videoRef.current.muted = false;
+              onUnmute();
+              videoRef.current?.play().catch(() => {});
+            }}
+            className="px-2.5 py-1.5 rounded-full bg-pink-600/90 backdrop-blur-md text-[11px] font-bold flex items-center gap-1 shadow-lg"
+          >
+            <Volume2 className="w-3.5 h-3.5" /> Tap for Audio
+          </button>
+        )}
         <button
           onClick={togglePlay}
           aria-label={playing ? "Pause" : "Play"}
@@ -320,6 +351,7 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
               index={idx}
               muted={muted}
               onToggleMute={() => setMuted((m) => !m)}
+              onUnmute={() => setMuted(false)}
               onLike={() => {
                 const apiBase = process.env.NEXT_PUBLIC_API_URL;
                 const token = typeof window !== "undefined" ? localStorage.getItem("radds_access_token") : null;
