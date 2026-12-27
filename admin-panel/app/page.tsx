@@ -752,6 +752,7 @@ export default function AdminPanelPage() {
                     title: contentForm.title,
                     caption: contentForm.caption,
                     mediaType: itemType,
+                    playbackUrl: contentForm.thumbnailUrl || 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
                     thumbnailUrl: contentForm.thumbnailUrl || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400',
                     rawViews: 0,
                     verifiedViews: 0,
@@ -773,8 +774,9 @@ export default function AdminPanelPage() {
                     title: contentForm.title,
                     caption: contentForm.caption,
                     mediaType: itemType,
-                    videoUrl: contentForm.thumbnailUrl || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400',
+                    playbackUrl: contentForm.thumbnailUrl || 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
                     thumbnailUrl: contentForm.thumbnailUrl || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400',
+                    durationSec: 15,
                   }),
                 });
                 setContentForm({ title: '', caption: '', mediaType: itemType, thumbnailUrl: '' });

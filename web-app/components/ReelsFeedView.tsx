@@ -215,6 +215,11 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
   const [feedTab, setFeedTab] = useState<"foryou" | "following">("foryou");
   const [muted, setMuted] = useState(true);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  const [commentReelId, setCommentReelId] = useState<string | null>(null);
+  const [commentText, setCommentText] = useState("");
+  const [commentsByReel, setCommentsByReel] = useState<Record<string, { id: string; user: string; text: string }[]>>({
+    "1": [{ id: "cm-1", user: "@mike_chen", text: "Amazing choreography! 🔥" }],
+  });
 
   const sendSignal = (videoId: string, payload: Record<string, any>) => {
     const apiBase = process.env.NEXT_PUBLIC_API_URL;
@@ -315,22 +320,51 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
               index={idx}
               muted={muted}
               onToggleMute={() => setMuted((m) => !m)}
-              onLike={() =>
+              onLike={() => {
+                const apiBase = process.env.NEXT_PUBLIC_API_URL;
+                const token = typeof window !== "undefined" ? localStorage.getItem("radds_access_token") : null;
+                if (apiBase && token) {
+                  fetch(`${apiBase}/videos/${item.id}/like`, {
+                    method: "POST",
+                    headers: { Authorization: `Bearer ${token}` },
+                  }).catch(() => {});
+                }
                 setPosts((prev) =>
                   prev.map((p) =>
                     p.id === item.id
                       ? { ...p, liked: !p.liked, likes: p.liked ? p.likes - 1 : p.likes + 1 }
                       : p
                   )
-                )
-              }
+                );
+              }}
               onShare={() => {
                 sendSignal(item.id, { shared: true });
                 setPosts((prev) =>
                   prev.map((p) => (p.id === item.id ? { ...p, shares: p.shares + 1 } : p))
                 );
               }}
-              onComment={() => setScreen("messages")}
+              onComment={async () => {
+                setCommentReelId(item.id);
+                const apiBase = process.env.NEXT_PUBLIC_API_URL;
+                if (apiBase) {
+                  try {
+                    const r = await fetch(`${apiBase}/videos/${item.id}/comments`);
+                    if (r.ok) {
+                      const d = await r.json();
+                      if (Array.isArray(d?.items)) {
+                        setCommentsByReel((prev) => ({
+                          ...prev,
+                          [item.id]: d.items.map((c: any) => ({
+                            id: c.id,
+                            user: `@${c.user?.username || "user"}`,
+                            text: c.text,
+                          })),
+                        }));
+                      }
+                    }
+                  } catch {}
+                }
+              }}
               onMore={() => setScreen("myProfileHub")}
               onProfile={() => setScreen("profile")}
               onNotInterested={() => {
@@ -344,6 +378,65 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
           ))
         )}
       </div>
+
+      {/* Comments Drawer */}
+      {commentReelId && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end justify-center" onClick={() => setCommentReelId(null)}>
+          <div className="w-full max-w-md bg-[#120926] border-t border-purple-500/40 rounded-t-3xl p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-black">Comments</span>
+              <button onClick={() => setCommentReelId(null)} className="text-xs text-purple-300 underline">Close</button>
+            </div>
+            <div className="max-h-56 overflow-y-auto space-y-2 text-xs">
+              {(commentsByReel[commentReelId] || []).length === 0 ? (
+                <div className="text-purple-300/70 py-4 text-center">Be the first to comment!</div>
+              ) : (
+                (commentsByReel[commentReelId] || []).map((c) => (
+                  <div key={c.id} className="bg-white/5 rounded-xl px-3 py-2">
+                    <span className="font-bold text-pink-300">{c.user} </span>
+                    <span className="text-white">{c.text}</span>
+                  </div>
+                ))
+              )}
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!commentText.trim()) return;
+                const text = commentText.trim();
+                setCommentText("");
+                const apiBase = process.env.NEXT_PUBLIC_API_URL;
+                const token = typeof window !== "undefined" ? localStorage.getItem("radds_access_token") : null;
+                if (apiBase && token) {
+                  fetch(`${apiBase}/videos/${commentReelId}/comments`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                    body: JSON.stringify({ text }),
+                  }).catch(() => {});
+                }
+                setCommentsByReel((prev) => ({
+                  ...prev,
+                  [commentReelId]: [...(prev[commentReelId] || []), { id: `c-${Date.now()}`, user: "@you", text }],
+                }));
+                setPosts((prev) =>
+                  prev.map((p) => (p.id === commentReelId ? { ...p, comments: p.comments + 1 } : p))
+                );
+              }}
+              className="flex gap-2"
+            >
+              <input
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+                placeholder="Add a comment..."
+                className="flex-1 h-10 px-3 rounded-full bg-white/5 border border-white/15 text-xs text-white outline-none"
+              />
+              <button type="submit" className="px-4 h-10 rounded-full bg-gradient-to-r from-[#7C3AED] to-[#EC4899] text-xs font-bold">
+                Post
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

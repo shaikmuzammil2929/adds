@@ -334,6 +334,69 @@ export default function RAddsApp() {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
+  // Sync Reels Feed from Backend + Admin Panel localStorage
+  useEffect(() => {
+    try {
+      const rawAdmin = localStorage.getItem("radds_videos");
+      if (rawAdmin) {
+        const parsed = JSON.parse(rawAdmin);
+        if (Array.isArray(parsed)) {
+          const mapped: PostItem[] = parsed
+            .filter((v: any) => v.moderationStatus !== "REMOVED" && ["REEL", "VIDEO"].includes(v.mediaType))
+            .map((v: any) => ({
+              id: v.id,
+              creator: `@${v.creator?.username || "admin"}`,
+              caption: v.caption || v.title,
+              hashtags: v.hashtags || "#radds",
+              sound: v.soundTitle || "Original Sound - R ADDS",
+              likes: v.likesCount || 0,
+              comments: v.commentsCount || 0,
+              shares: v.sharesCount || 0,
+              liked: false,
+              image: v.thumbnailUrl || "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=700",
+              videoUrl: v.playbackUrl,
+              viewsLabel: String(v.rawViews || 0),
+            }));
+          if (mapped.length > 0) {
+            setPosts((prev) => {
+              const existingIds = new Set(prev.map((p) => p.id));
+              return [...mapped.filter((m) => !existingIds.has(m.id)), ...prev];
+            });
+          }
+        }
+      }
+    } catch {}
+
+    const apiBase = process.env.NEXT_PUBLIC_API_URL;
+    if (!apiBase || apiBase.includes("your-backend-domain.com")) return;
+    const token = typeof window !== "undefined" ? localStorage.getItem("radds_access_token") : null;
+    fetch(`${apiBase}/feed?tab=for_you`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.items) && data.items.length > 0) {
+          setPosts(
+            data.items.map((v: any) => ({
+              id: v.id,
+              creator: `@${v.creator?.username || "creator"}`,
+              caption: v.caption || v.title,
+              hashtags: v.hashtags || "#radds",
+              sound: v.soundTitle || "Original Sound - R ADDS",
+              likes: v.likesCount || 0,
+              comments: v.commentsCount || 0,
+              shares: v.sharesCount || 0,
+              liked: Boolean(v.isLiked),
+              image: v.thumbnailUrl || "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=700",
+              videoUrl: v.playbackUrl,
+              viewsLabel: String(v.verifiedViews || v.rawViews || 0),
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   // Auto-advance from Splash (image copy.png) to Login/Sign Up (image copy 2.png) after 2.2s
   useEffect(() => {
     if (screen !== "splash") return;
