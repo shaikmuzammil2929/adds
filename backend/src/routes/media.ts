@@ -4,7 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireRole, writeAuditLog } from '../middleware/auth';
-import { getSignedUploadTarget } from '../adapters/providers';
+import { getAwsS3PresignedUploadTarget } from '../adapters/providers';
 
 const router = Router();
 
@@ -60,11 +60,11 @@ router.post('/upload-init', authenticate, async (req, res) => {
   if (!filename || !contentType) {
     return res.status(400).json({ error: 'FILENAME_AND_CONTENT_TYPE_REQUIRED' });
   }
-  const allowed = ['image/', 'video/'];
+  const allowed = ['image/', 'video/', 'audio/'];
   if (!allowed.some((p) => contentType.startsWith(p))) {
     return res.status(400).json({ error: 'UNSUPPORTED_MEDIA_TYPE' });
   }
-  const target = getSignedUploadTarget(filename, contentType, folder);
+  const target = await getAwsS3PresignedUploadTarget(filename, contentType, folder);
   res.json(target);
 });
 

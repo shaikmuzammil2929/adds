@@ -18,13 +18,103 @@ function checkCommentModeration(text: string): { flagged: boolean; reason?: stri
 
 router.get('/reels/feed', optionalAuth, async (req, res) => {
   const limit = Math.min(Number(req.query.limit || 20), 50);
+  const page = Math.max(1, Number(req.query.page || 1));
   const cursor = req.query.cursor ? String(req.query.cursor) : undefined;
   const result = await generatePersonalizedReelsFeed({
     userId: req.user?.id,
-    limit,
+    limit: limit * page,
     cursor,
   });
-  res.json(result);
+  const start = (page - 1) * limit;
+  const pagedItems = result.items.slice(start, start + limit);
+  res.json({
+    ...result,
+    page,
+    hasMore: result.items.length > start + limit,
+    items: pagedItems,
+  });
+});
+
+router.post('/reels/activity', optionalAuth, async (req, res) => {
+  const { reelId, actionType, watchDuration = 0, keyword, category } = req.body as {
+    reelId?: string;
+    actionType?: string;
+    watchDuration?: number;
+    keyword?: string;
+    category?: string;
+  };
+  if (!actionType) return res.status(400).json({ error: 'ACTION_TYPE_REQUIRED' });
+
+  const action = String(actionType).toUpperCase();
+  if (action === 'SEARCH' && req.user?.id && keyword?.trim()) {
+    await prisma.userSearchHistory.upsert({
+      where: { userId_keyword: { userId: req.user.id, keyword: keyword.trim().toLowerCase() } },
+      update: { searchCount: { increment: 1 }, category: category || undefined, lastSearchedAt: new Date() },
+      create: { userId: req.user.id, keyword: keyword.trim().toLowerCase(), category: category || null, searchCount: 1 },
+    });
+    return res.json({ recorded: true, actionType: action });
+  }
+
+  if (!reelId) return res.status(400).json({ error: 'REEL_ID_REQUIRED' });
+  const video = await prisma.video.findUnique({ where: { id: reelId } });
+  if (!video) return res.status(404).json({ error: 'REEL_NOT_FOUND' });
+
+  const sec = Math.max(0, Math.round(Number(watchDuration || 0)));
+
+  if (req.user?.id) {
+    await prisma.userReelSignal.upsert({
+      where: { userId_videoId: { userId: req.user.id, videoId: reelId } },
+      update: {
+        ...(sec > 0 ? { watchedSec: { increment: sec } } : {}),
+        ...(action === 'FULL_WATCH' ? { isCompleted: true, completionRate: 1 } : {}),
+        ...(action === 'REWATCH' ? { rewatchCount: { increment: 1 } } : {}),
+        ...(action === 'SKIP' ? { isSkipped: true } : {}),
+        ...(action === 'NOT_INTERESTED' || action === 'HIDE' ? { isNotInterested: true } : {}),
+        ...(action === 'REPORT' ? { isReported: true } : {}),
+        ...(action === 'PROFILE_VISIT' ? { profileVisited: true } : {}),
+        ...(action === 'SHARE' ? { shared: true } : {}),
+      },
+      create: {
+        userId: req.user.id,
+        videoId: reelId,
+        watchedSec: sec,
+        completionRate: action === 'FULL_WATCH' ? 1 : 0,
+        isCompleted: action === 'FULL_WATCH',
+        rewatchCount: action === 'REWATCH' ? 1 : 0,
+        isSkipped: action === 'SKIP',
+        isNotInterested: action === 'NOT_INTERESTED' || action === 'HIDE',
+        isReported: action === 'REPORT',
+        profileVisited: action === 'PROFILE_VISIT',
+        shared: action === 'SHARE',
+      },
+    });
+  }
+
+  if (action === 'VIEW' || action === 'FULL_WATCH') {
+    await prisma.video.update({
+      where: { id: reelId },
+      data: { rawViews: { increment: 1 }, ...(sec >= 5 || action === 'FULL_WATCH' ? { verifiedViews: { increment: 1 } } : {}) },
+    });
+  } else if (action === 'SHARE') {
+    await prisma.video.update({ where: { id: reelId }, data: { sharesCount: { increment: 1 } } });
+  } else if (action === 'LIKE' && req.user?.id) {
+    const existing = await prisma.videoLike.findUnique({
+      where: { videoId_userId: { videoId: reelId, userId: req.user.id } },
+    });
+    if (!existing) {
+      await prisma.videoLike.create({ data: { videoId: reelId, userId: req.user.id } });
+      await prisma.video.update({ where: { id: reelId }, data: { likesCount: { increment: 1 } } });
+    }
+  } else if (action === 'SAVE' && req.user?.id) {
+    const existing = await prisma.savedVideo.findUnique({
+      where: { videoId_userId: { videoId: reelId, userId: req.user.id } },
+    });
+    if (!existing) {
+      await prisma.savedVideo.create({ data: { videoId: reelId, userId: req.user.id } });
+    }
+  }
+
+  return res.json({ recorded: true, reelId, actionType: action });
 });
 
 router.get('/reels/trending', optionalAuth, async (req, res) => {

@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 /**
  * TicketFree / R ADDS External Provider Adapters
@@ -148,6 +150,38 @@ export function getSignedUploadTarget(filename: string, contentType: string, fol
     playbackUrl: `/uploads/${safeFile}`,
     contentType,
   };
+}
+
+export async function getAwsS3PresignedUploadTarget(filename: string, contentType: string, folder = 'uploads') {
+  const bucket = process.env.AWS_S3_BUCKET;
+  const region = process.env.AWS_REGION || 'ap-south-2';
+  const accessKey = process.env.AWS_ACCESS_KEY_ID;
+  const secretKey = process.env.AWS_SECRET_ACCESS_KEY;
+
+  const safeFile = `${Date.now()}-${filename.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+  const key = `${folder}/${safeFile}`;
+
+  if (bucket && accessKey && secretKey) {
+    const s3 = new S3Client({
+      region,
+      credentials: { accessKeyId: accessKey, secretAccessKey: secretKey },
+    });
+    const cmd = new PutObjectCommand({ Bucket: bucket, Key: key, ContentType: contentType });
+    const uploadUrl = await getSignedUrl(s3, cmd, { expiresIn: 900 });
+    const playbackUrl = process.env.CLOUDFRONT_DOMAIN
+      ? `https://${process.env.CLOUDFRONT_DOMAIN}/${key}`
+      : `https://${bucket}.s3.${region}.amazonaws.com/${key}`;
+    return {
+      mode: 'S3_PRESIGNED',
+      storageProvider: 'AWS_S3',
+      storageKey: key,
+      uploadUrl,
+      playbackUrl,
+      contentType,
+    };
+  }
+
+  return getSignedUploadTarget(filename, contentType, folder);
 }
 
 export function verifyRazorpaySignature(orderId: string, paymentId: string, signature: string): boolean {

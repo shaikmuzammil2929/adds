@@ -270,6 +270,21 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(payload),
       }).catch(() => {});
+
+      const actionType = payload.isNotInterested
+        ? "NOT_INTERESTED"
+        : payload.shared
+        ? "SHARE"
+        : payload.isCompleted
+        ? "FULL_WATCH"
+        : payload.isSkipped
+        ? "SKIP"
+        : "VIEW";
+      fetch(`${apiBase}/reels/activity`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ reelId: videoId, actionType, watchDuration: payload.watchedSec || 0 }),
+      }).catch(() => {});
     }
   };
 
@@ -406,7 +421,18 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
                   } catch {}
                 }
               }}
-              onMore={() => setScreen("myProfileHub")}
+              onMore={() => {
+                const apiBase = process.env.NEXT_PUBLIC_API_URL;
+                const token = typeof window !== "undefined" ? localStorage.getItem("radds_access_token") : null;
+                if (apiBase && token) {
+                  fetch(`${apiBase}/reels/activity`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                    body: JSON.stringify({ reelId: item.id, actionType: "SAVE" }),
+                  }).catch(() => {});
+                }
+                setScreen("myProfileHub");
+              }}
               onProfile={() => setScreen("profile")}
               onNotInterested={() => {
                 sendSignal(item.id, { isNotInterested: true });

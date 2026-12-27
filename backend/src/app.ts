@@ -95,6 +95,8 @@ export function createApp() {
   app.use('/api/v1/media', mediaRoutes);
   app.use('/api/v1', reelsRoutes);
   app.use('/api/v1/search', searchRoutes);
+  app.use('/api', reelsRoutes);
+  app.use('/api/upload', mediaRoutes);
 
   return app;
 }

@@ -360,17 +360,24 @@ describe('TicketFree Unified Backend API Acceptance Tests', () => {
       expect(viewRes.status).toBe(200);
       expect(typeof viewRes.body.rawViews).toBe('number');
 
+      const actRes = await request(app)
+        .post('/api/reels/activity')
+        .set('Authorization', `Bearer ${creatorToken}`)
+        .send({ reelId: videoId, actionType: 'FULL_WATCH', watchDuration: 15 });
+      expect(actRes.status).toBe(200);
+      expect(actRes.body.recorded).toBe(true);
+
       const cRes = await request(app)
         .post(`/api/v1/reels/${videoId}/comments`)
         .set('Authorization', `Bearer ${creatorToken}`)
-        .send({ text: 'Awesome reel!' });
+        .send({ text: `Awesome reel! ${Date.now()}` });
       expect(cRes.status).toBe(201);
       const commentId = cRes.body.id;
 
       const replyRes = await request(app)
         .post(`/api/v1/comments/${commentId}/reply`)
         .set('Authorization', `Bearer ${creatorToken}`)
-        .send({ text: 'Thanks!' });
+        .send({ text: `Thanks! ${Date.now()}` });
       expect(replyRes.status).toBe(201);
 
       const likeRes = await request(app)
