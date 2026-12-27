@@ -1,6 +1,7 @@
 import crypto from 'crypto';
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 
 /**
  * TicketFree / R ADDS External Provider Adapters
@@ -182,6 +183,61 @@ export async function getAwsS3PresignedUploadTarget(filename: string, contentTyp
   }
 
   return getSignedUploadTarget(filename, contentType, folder);
+}
+
+const UPLOAD_FORMATS: Record<string, { ext: string; kind: 'VIDEO' | 'IMAGE' | 'AUDIO'; maxBytes: number }> = {
+  'video/mp4': { ext: 'mp4', kind: 'VIDEO', maxBytes: 100 * 1024 * 1024 },
+  'video/quicktime': { ext: 'mov', kind: 'VIDEO', maxBytes: 100 * 1024 * 1024 },
+  'image/jpeg': { ext: 'jpg', kind: 'IMAGE', maxBytes: 10 * 1024 * 1024 },
+  'image/png': { ext: 'png', kind: 'IMAGE', maxBytes: 10 * 1024 * 1024 },
+  'image/webp': { ext: 'webp', kind: 'IMAGE', maxBytes: 10 * 1024 * 1024 },
+  'audio/mpeg': { ext: 'mp3', kind: 'AUDIO', maxBytes: 25 * 1024 * 1024 },
+};
+
+export async function createQuarantineUploadIntent(assetId: string, contentType: string, bytes: number) {
+  const fmt = UPLOAD_FORMATS[contentType];
+  if (!fmt || !Number.isSafeInteger(bytes) || bytes < 1 || bytes > fmt.maxBytes) {
+    throw new Error('INVALID_FILE_SPEC');
+  }
+  const key = `quarantine/${assetId}.${fmt.ext}`;
+  const bucket = process.env.AWS_UPLOAD_BUCKET || process.env.AWS_S3_BUCKET;
+  const region = process.env.AWS_REGION || 'ap-south-2';
+  const accessKey = process.env.AWS_ACCESS_KEY_ID;
+  const secretKey = process.env.AWS_SECRET_ACCESS_KEY;
+
+  if (bucket && accessKey && secretKey) {
+    const s3 = new S3Client({ region, credentials: { accessKeyId: accessKey, secretAccessKey: secretKey } });
+    const post = await createPresignedPost(s3, {
+      Bucket: bucket,
+      Key: key,
+      Expires: 300,
+      Fields: { 'Content-Type': contentType },
+      Conditions: [['eq', '$Content-Type', contentType], ['content-length-range', 1, fmt.maxBytes]],
+    });
+    return { mode: 'S3_PRESIGNED_POST', kind: fmt.kind, key, url: post.url, fields: post.fields };
+  }
+  return {
+    mode: 'LOCAL_UPLOAD',
+    kind: fmt.kind,
+    key,
+    url: `/api/v1/media/local-upload/${assetId}.${fmt.ext}`,
+    fields: {},
+  };
+}
+
+export async function verifyQuarantineObject(key: string, expectedBytes: number, expectedContentType: string) {
+  const bucket = process.env.AWS_UPLOAD_BUCKET || process.env.AWS_S3_BUCKET;
+  const region = process.env.AWS_REGION || 'ap-south-2';
+  const accessKey = process.env.AWS_ACCESS_KEY_ID;
+  const secretKey = process.env.AWS_SECRET_ACCESS_KEY;
+  if (!bucket || !accessKey || !secretKey) return { verified: true, mode: 'LOCAL_DEV' };
+
+  const s3 = new S3Client({ region, credentials: { accessKeyId: accessKey, secretAccessKey: secretKey } });
+  const meta = await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+  if (meta.ContentLength !== expectedBytes || meta.ContentType !== expectedContentType) {
+    throw new Error('UPLOAD_METADATA_MISMATCH');
+  }
+  return { verified: true, versionId: meta.VersionId, eTag: meta.ETag };
 }
 
 export function verifyRazorpaySignature(orderId: string, paymentId: string, signature: string): boolean {

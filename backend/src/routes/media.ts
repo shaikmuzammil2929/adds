@@ -4,7 +4,8 @@ import path from 'path';
 import fs from 'fs';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireRole, writeAuditLog } from '../middleware/auth';
-import { getAwsS3PresignedUploadTarget } from '../adapters/providers';
+import { getAwsS3PresignedUploadTarget, createQuarantineUploadIntent, verifyQuarantineObject } from '../adapters/providers';
+import { randomUUID } from 'crypto';
 
 const router = Router();
 
@@ -66,6 +67,56 @@ router.post('/upload-init', authenticate, async (req, res) => {
   }
   const target = await getAwsS3PresignedUploadTarget(filename, contentType, folder);
   res.json(target);
+});
+
+router.post('/upload-intent', authenticate, async (req, res) => {
+  const { contentType, bytes, title = 'Uploaded Media', sectionKey = 'reels' } = req.body as {
+    contentType?: string;
+    bytes?: number;
+    title?: string;
+    sectionKey?: string;
+  };
+  if (!contentType || !bytes) {
+    return res.status(400).json({ error: 'CONTENT_TYPE_AND_BYTES_REQUIRED' });
+  }
+  try {
+    const assetId = randomUUID();
+    const intent = await createQuarantineUploadIntent(assetId, contentType, Number(bytes));
+    const asset = await prisma.mediaAsset.create({
+      data: {
+        id: assetId,
+        title,
+        altText: contentType,
+        mediaType: intent.kind,
+        sectionKey,
+        aspectRatio: '9:16',
+        fileSizeBytes: Number(bytes),
+        storageProvider: intent.mode === 'S3_PRESIGNED_POST' ? 'AWS_S3' : 'LOCAL',
+        storageKey: intent.key,
+        url: intent.url,
+        uploadedById: req.user!.id,
+      },
+    });
+    return res.json({ assetId: asset.id, url: intent.url, fields: intent.fields, mode: intent.mode });
+  } catch (err: any) {
+    return res.status(400).json({ error: err.message || 'INVALID_UPLOAD_INTENT' });
+  }
+});
+
+router.post('/complete', authenticate, async (req, res) => {
+  const { assetId } = req.body as { assetId?: string };
+  if (!assetId) return res.status(400).json({ error: 'ASSET_ID_REQUIRED' });
+  const asset = await prisma.mediaAsset.findUnique({ where: { id: assetId } });
+  if (!asset) return res.status(404).json({ error: 'NOT_FOUND' });
+  if (asset.uploadedById !== req.user!.id && req.user!.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'FORBIDDEN' });
+  }
+  try {
+    const verified = await verifyQuarantineObject(asset.storageKey, asset.fileSizeBytes, asset.altText || 'video/mp4');
+    return res.json({ status: 'PROCESSING', assetId: asset.id, verified });
+  } catch (err: any) {
+    return res.status(400).json({ error: err.message || 'VERIFICATION_FAILED' });
+  }
 });
 
 router.put('/local-upload/:key', upload.single('file'), (req, res) => {
