@@ -62,6 +62,8 @@ function ReelCard({
   const [playing, setPlaying] = useState(false);
   const [srcIndex, setSrcIndex] = useState(0);
   const watchStartRef = useRef<number | null>(null);
+  const onWatchSignalRef = useRef(onWatchSignal);
+  onWatchSignalRef.current = onWatchSignal;
 
   const videoSrc =
     srcIndex === 0 && item.videoUrl
@@ -73,41 +75,40 @@ function ReelCard({
     const vid = videoRef.current;
     if (!el || !vid) return;
 
-    if (index === 0) {
+    const tryAutoPlay = () => {
       watchStartRef.current = Date.now();
       vid.play().then(() => setPlaying(true)).catch(() => {
         vid.muted = true;
-        vid.play().then(() => setPlaying(true)).catch(() => {});
+        vid.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
       });
+    };
+
+    if (index === 0) {
+      tryAutoPlay();
     }
 
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
-            watchStartRef.current = Date.now();
-            vid.play().then(() => setPlaying(true)).catch(() => {
-              // If unmuted autoplay is blocked by browser before user gesture, start muted and play
-              vid.muted = true;
-              vid.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
-            });
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
+            tryAutoPlay();
           } else {
             if (watchStartRef.current) {
               const watchedSec = Math.round((Date.now() - watchStartRef.current) / 1000);
               watchStartRef.current = null;
-              onWatchSignal(watchedSec, vid.duration ? watchedSec >= vid.duration * 0.85 : watchedSec >= 10);
+              onWatchSignalRef.current(watchedSec, vid.duration ? watchedSec >= vid.duration * 0.85 : watchedSec >= 10);
             }
             vid.pause();
             setPlaying(false);
           }
         }
       },
-      { threshold: [0.55] }
+      { threshold: [0.5] }
     );
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [onWatchSignal]);
+  }, [index, videoSrc]);
 
   const togglePlay = () => {
     const vid = videoRef.current;
@@ -130,7 +131,7 @@ function ReelCard({
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-[calc(100dvh-132px)] snap-start snap-always shrink-0 bg-black overflow-hidden md:max-w-md md:mx-auto md:rounded-3xl md:border md:border-purple-500/30"
+      className="relative w-full max-w-md mx-auto h-[calc(100dvh-132px)] snap-start snap-always shrink-0 bg-black overflow-hidden md:rounded-3xl md:border md:border-purple-500/30"
     >
       <video
         ref={videoRef}
@@ -346,7 +347,7 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
       </div>
 
       {/* Vertical Snap-Scrolling Container */}
-      <div className="flex-1 overflow-y-scroll snap-y snap-mandatory space-y-0 md:space-y-4 md:py-2">
+      <div className="flex-1 w-full overflow-y-scroll snap-y snap-mandatory space-y-0 md:space-y-4 md:py-2">
         {visiblePosts.length === 0 ? (
           <div className="h-full flex items-center justify-center text-sm text-purple-300">
             No reels available yet.
