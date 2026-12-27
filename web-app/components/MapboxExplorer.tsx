@@ -67,6 +67,7 @@ export function MapboxExplorer({
   const [locMsg, setLocMsg] = useState("");
   const [tokenMissing, setTokenMissing] = useState(false);
   const [tokenInput, setTokenInput] = useState("");
+  const [mapStyle, setMapStyle] = useState<"dark-v11" | "streets-v12" | "satellite-streets-v12">("dark-v11");
 
   const visibleSpots = spots.filter((s) => {
     if (filterType !== "ALL" && s.type !== filterType) return false;
@@ -91,11 +92,12 @@ export function MapboxExplorer({
     mapboxgl.accessToken = token;
     const map = new mapboxgl.Map({
       container: containerRef.current,
-      style: "mapbox://styles/mapbox/dark-v11",
+      style: `mapbox://styles/mapbox/${mapStyle}`,
       center: [78.4867, 17.385],
       zoom: compact ? 4.5 : 5,
     });
     map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), "top-right");
+    map.on("load", () => map.resize());
     mapRef.current = map;
   };
 
@@ -168,6 +170,25 @@ export function MapboxExplorer({
     onSelectSpot?.(spot);
   };
 
+  const searchMapboxPlace = async () => {
+    const token = getMapboxToken();
+    if (!token || !query.trim()) return;
+    try {
+      const res = await fetch(
+        `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query.trim())}.json?limit=1&access_token=${encodeURIComponent(token)}`
+      );
+      const data = await res.json();
+      const feat = data?.features?.[0];
+      if (feat?.center?.length === 2) {
+        const [lng, lat] = feat.center;
+        setLocMsg(`Map centered on: ${feat.place_name}`);
+        mapRef.current?.flyTo({ center: [lng, lat], zoom: 12, essential: true });
+      }
+    } catch {
+      // Keep local spot filtering
+    }
+  };
+
   return (
     <div className="space-y-3">
       {/* Controls */}
@@ -177,9 +198,15 @@ export function MapboxExplorer({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search city, shop, service or place..."
+            onKeyDown={(e) => e.key === "Enter" && searchMapboxPlace()}
+            placeholder="Search any city, shop, service or place..."
             className="w-full bg-transparent text-xs text-white placeholder:text-purple-300/60 outline-none"
           />
+          {query.trim() && (
+            <button type="button" onClick={searchMapboxPlace} className="text-[11px] font-bold text-amber-300 shrink-0">
+              Go
+            </button>
+          )}
         </div>
         <button
           type="button"
@@ -190,27 +217,52 @@ export function MapboxExplorer({
         </button>
       </div>
 
-      {/* Filter Pills */}
-      <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-        {(
-          [
-            { id: "ALL", label: "All Map Pins" },
-            { id: "SHOP", label: "Local Shops" },
-            { id: "SERVICE", label: "Services" },
-            { id: "PLACE", label: "Trending Places" },
-          ] as const
-        ).map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setFilterType(f.id)}
-            className={`px-3 py-1 rounded-full text-[11px] font-bold shrink-0 ${
-              filterType === f.id ? GRADIENT_BTN : GLASS_CARD
-            }`}
-          >
-            {f.label}
-          </button>
-        ))}
+      {/* Style Switcher + Filter Pills */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+          {(
+            [
+              { id: "ALL", label: "All Pins" },
+              { id: "SHOP", label: "Shops" },
+              { id: "SERVICE", label: "Services" },
+              { id: "PLACE", label: "Places" },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setFilterType(f.id)}
+              className={`px-3 py-1 rounded-full text-[11px] font-bold shrink-0 ${
+                filterType === f.id ? GRADIENT_BTN : GLASS_CARD
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-1 shrink-0">
+          {(
+            [
+              { id: "dark-v11" as const, label: "Dark" },
+              { id: "streets-v12" as const, label: "Streets" },
+              { id: "satellite-streets-v12" as const, label: "Satellite" },
+            ]
+          ).map((st) => (
+            <button
+              key={st.id}
+              type="button"
+              onClick={() => {
+                setMapStyle(st.id);
+                mapRef.current?.setStyle(`mapbox://styles/mapbox/${st.id}`);
+              }}
+              className={`px-2 py-1 rounded-lg text-[10px] font-bold ${
+                mapStyle === st.id ? "bg-amber-400 text-black" : "bg-white/10 text-purple-200"
+              }`}
+            >
+              {st.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {locMsg && <div className="text-[11px] text-amber-300">{locMsg}</div>}
