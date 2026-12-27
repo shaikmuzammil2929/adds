@@ -222,6 +222,18 @@ router.post('/reels/:id/comments', authenticate, async (req, res) => {
   const { text } = req.body as { text?: string };
   if (!text || !text.trim()) return res.status(400).json({ error: 'COMMENT_REQUIRED' });
 
+  const recentDup = await prisma.comment.findFirst({
+    where: {
+      videoId,
+      userId: req.user!.id,
+      text: text.trim(),
+      createdAt: { gt: new Date(Date.now() - 5 * 60 * 1000) },
+    },
+  });
+  if (recentDup) {
+    return res.status(409).json({ error: 'DUPLICATE_COMMENT', message: 'Duplicate comment detected.' });
+  }
+
   const mod = checkCommentModeration(text.trim());
   const comment = await prisma.comment.create({
     data: {
@@ -248,6 +260,18 @@ router.post('/comments/:id/reply', authenticate, async (req, res) => {
 
   const parent = await prisma.comment.findUnique({ where: { id: parentId } });
   if (!parent) return res.status(404).json({ error: 'COMMENT_NOT_FOUND' });
+
+  const recentDup = await prisma.comment.findFirst({
+    where: {
+      videoId: parent.videoId,
+      userId: req.user!.id,
+      text: text.trim(),
+      createdAt: { gt: new Date(Date.now() - 5 * 60 * 1000) },
+    },
+  });
+  if (recentDup) {
+    return res.status(409).json({ error: 'DUPLICATE_COMMENT', message: 'Duplicate comment detected.' });
+  }
 
   const mod = checkCommentModeration(text.trim());
   const reply = await prisma.comment.create({

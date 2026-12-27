@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { optionalAuth } from '../middleware/auth';
+import { searchMeiliIndex } from '../lib/meili';
 
 const router = Router();
 
@@ -31,6 +32,14 @@ function rankTextMatch(query: string, fields: string[], engagement: number): num
 router.get('/', optionalAuth, async (req, res) => {
   const q = String(req.query.q || '').trim();
   await logSearch(req.user?.id, q);
+
+  const [meiliVideos, meiliUsers] = q
+    ? await Promise.all([searchMeiliIndex('videos', q, 20), searchMeiliIndex('users', q, 10)])
+    : [null, null];
+
+  if (meiliVideos && meiliUsers && (meiliVideos.length > 0 || meiliUsers.length > 0)) {
+    return res.json({ query: q, engine: 'meilisearch', videos: meiliVideos, users: meiliUsers, hashtags: [] });
+  }
 
   const [videos, users] = await Promise.all([
     prisma.video.findMany({
