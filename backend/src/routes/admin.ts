@@ -737,12 +737,15 @@ router.patch('/live-sessions/:id', requireRole('ADMIN', 'MODERATOR'), async (req
 
 // Edit Reel Caption / Visibility
 router.patch('/videos/:id', requireRole('ADMIN', 'MODERATOR'), async (req, res) => {
-  const { title, caption, moderationStatus, visibility } = req.body;
+  const { title, caption, category, playbackUrl, thumbnailUrl, moderationStatus, visibility } = req.body;
   const updated = await prisma.video.update({
     where: { id: String(req.params.id) },
     data: {
       ...(title !== undefined ? { title } : {}),
       ...(caption !== undefined ? { caption } : {}),
+      ...(category !== undefined ? { category } : {}),
+      ...(playbackUrl !== undefined ? { playbackUrl } : {}),
+      ...(thumbnailUrl !== undefined ? { thumbnailUrl } : {}),
       ...(moderationStatus !== undefined ? { moderationStatus } : {}),
       ...(visibility !== undefined ? { visibility } : {}),
     },

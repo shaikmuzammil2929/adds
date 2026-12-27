@@ -85,6 +85,7 @@ export default function AdminPanelPage() {
   const [adForm, setAdForm] = useState({ title: '', description: '', mediaType: 'IMAGE', mediaUrl: '', destinationUrl: 'https://adds-pxua.vercel.app', placement: 'CREATOR_HUB_BAR', budgetInr: '5000' });
   const [csvImportText, setCsvImportText] = useState('sectionKey,title,description\npromo_banner,Festival Offer,Flat 20% OFF');
   const [csvPreview, setCsvPreview] = useState<any>(null);
+  const [editVideo, setEditVideo] = useState<any>(null);
 
   const syncStore = (key: string, items: any[]) => {
     try {
@@ -584,11 +585,17 @@ const SIDEBAR_GROUPS: Array<{ label: string; key: ModuleKey; icon: any; matches:
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <button onClick={() => setActive('cms')} className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition">
-                    Edit Website CMS
+                  <button onClick={() => setActive('media')} className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition flex items-center gap-1.5">
+                    <Upload size={13} /> Upload Media
                   </button>
-                  <button onClick={() => setActive('ads')} className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-tfPurple to-tfPink text-xs font-bold shadow-lg shadow-pink-500/20 transition">
-                    Manage Ads
+                  <button onClick={() => setActive('reels')} className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-xs font-bold shadow-lg shadow-purple-600/30 transition">
+                    Manage Content
+                  </button>
+                  <button onClick={() => setActive('cms')} className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition">
+                    Website Settings
+                  </button>
+                  <button onClick={() => setActive('withdrawals')} className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition">
+                    Review Withdrawals
                   </button>
                 </div>
               </div>
@@ -1002,19 +1009,7 @@ const SIDEBAR_GROUPS: Array<{ label: string; key: ModuleKey; icon: any; matches:
                         </div>
                         <div className="flex flex-wrap gap-2">
                           <button
-                            onClick={async () => {
-                              const nextCaption = window.prompt('Edit Title / Caption:', v.caption || v.title);
-                              if (nextCaption === null) return;
-                              if (previewMode) {
-                                const next = videos.map((x) => (x.id === v.id ? { ...x, caption: nextCaption } : x));
-                                setVideos(next);
-                                syncStore('radds_videos', next);
-                                setMsg('Updated & synced!');
-                                return;
-                              }
-                              await adminFetch(`/admin/videos/${v.id}`, { method: 'PATCH', body: JSON.stringify({ caption: nextCaption }) });
-                              loadAll();
-                            }}
+                            onClick={() => setEditVideo({ ...v })}
                             className="px-3 py-1.5 rounded-lg bg-tfBlue/20 text-tfBlue text-xs font-bold"
                           >
                             Edit
@@ -1452,6 +1447,104 @@ const SIDEBAR_GROUPS: Array<{ label: string; key: ModuleKey; icon: any; matches:
           </div>
         )}
       </main>
+
+      {/* Edit Content / Upload Replacement Modal */}
+      {editVideo && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setEditVideo(null)}>
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (previewMode) {
+                const next = videos.map((x) => (x.id === editVideo.id ? editVideo : x));
+                setVideos(next);
+                syncStore('radds_videos', next);
+                setEditVideo(null);
+                setMsg('Updated & synced to website!');
+                return;
+              }
+              await adminFetch(`/admin/videos/${editVideo.id}`, {
+                method: 'PATCH',
+                body: JSON.stringify({
+                  title: editVideo.title,
+                  caption: editVideo.caption,
+                  category: editVideo.category,
+                  playbackUrl: editVideo.playbackUrl,
+                  thumbnailUrl: editVideo.thumbnailUrl,
+                }),
+              });
+              setEditVideo(null);
+              setMsg('Content updated & synced!');
+              loadAll();
+            }}
+            className="w-full max-w-lg bg-tfSecondary border border-purple-500/40 rounded-2xl p-5 space-y-3 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-extrabold text-sm">Edit {editVideo.mediaType || 'Content'}</h3>
+              <button type="button" onClick={() => setEditVideo(null)} className="p-1 text-[#B8B3CE] hover:text-white">
+                <X size={18} />
+              </button>
+            </div>
+            <input
+              className="w-full bg-tfCard border border-purple-500/25 rounded-xl px-3 py-2 text-xs"
+              placeholder="Title"
+              value={editVideo.title || ''}
+              onChange={(e) => setEditVideo({ ...editVideo, title: e.target.value })}
+              required
+            />
+            <textarea
+              className="w-full bg-tfCard border border-purple-500/25 rounded-xl px-3 py-2 text-xs"
+              placeholder="Caption / Hashtags"
+              rows={2}
+              value={editVideo.caption || ''}
+              onChange={(e) => setEditVideo({ ...editVideo, caption: e.target.value })}
+            />
+            <input
+              className="w-full bg-tfCard border border-purple-500/25 rounded-xl px-3 py-2 text-xs"
+              placeholder="Media / Video URL"
+              value={editVideo.playbackUrl || ''}
+              onChange={(e) => setEditVideo({ ...editVideo, playbackUrl: e.target.value })}
+            />
+            <input
+              className="w-full bg-tfCard border border-purple-500/25 rounded-xl px-3 py-2 text-xs"
+              placeholder="Thumbnail / Image URL"
+              value={editVideo.thumbnailUrl || ''}
+              onChange={(e) => setEditVideo({ ...editVideo, thumbnailUrl: e.target.value })}
+            />
+            <div>
+              <label className="block text-[11px] text-[#B8B3CE] mb-1">Upload Replacement Image or Video (AWS S3)</label>
+              <input
+                type="file"
+                accept="image/*,video/*"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  try {
+                    setMsg('Uploading replacement media...');
+                    const uploaded = await uploadFileToStorage(file, 'content');
+                    setEditVideo((prev: any) => ({
+                      ...prev,
+                      ...(file.type.startsWith('video') ? { playbackUrl: uploaded.url } : { thumbnailUrl: uploaded.url, playbackUrl: prev.playbackUrl || uploaded.url }),
+                    }));
+                    setMsg('Replacement media uploaded! Click Save Changes.');
+                  } catch (err: any) {
+                    setMsg(err.message || 'Upload failed');
+                  }
+                }}
+                className="text-xs text-[#B8B3CE]"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditVideo(null)} className="px-4 py-2 rounded-xl bg-white/10 text-xs font-bold">
+                Cancel
+              </button>
+              <button type="submit" className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-xs font-bold">
+                Save Changes
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Mobile Fixed 5-Button Footer: Dashboard | Users | Content | Finance | Ads */}
       <nav
