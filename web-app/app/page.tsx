@@ -1085,7 +1085,7 @@ export default function RAddsApp() {
       </header>
 
       {/* MAIN CONTENT */}
-      <main className="flex-1 overflow-y-auto overflow-x-hidden pb-24">
+      <main className={screen === "reels" ? "flex-1 overflow-hidden pb-0" : "flex-1 overflow-y-auto overflow-x-hidden pb-24"}>
         {/* ========================================================= */}
         {/* HOME PAGE (matches image copy 16.png)                     */}
         {/* ========================================================= */}
