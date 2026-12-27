@@ -920,15 +920,19 @@ export default function RAddsApp() {
                         });
                         const profile = await infoRes.json();
                         const apiBase = process.env.NEXT_PUBLIC_API_URL;
-                        if (apiBase) {
-                          const backendRes = await fetch(`${apiBase}/auth/google`, {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ accessToken: tokenResponse.access_token }),
-                          });
-                          if (backendRes.ok) {
-                            const data = await backendRes.json();
-                            localStorage.setItem("radds_access_token", data.accessToken || "");
+                        if (apiBase && !apiBase.includes("your-backend-domain.com")) {
+                          try {
+                            const backendRes = await fetch(`${apiBase}/auth/google`, {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ accessToken: tokenResponse.access_token }),
+                            });
+                            if (backendRes.ok) {
+                              const data = await backendRes.json();
+                              localStorage.setItem("radds_access_token", data.accessToken || "");
+                            }
+                          } catch {
+                            // Continue with verified Google profile even if backend is offline
                           }
                         }
                         localStorage.setItem(
