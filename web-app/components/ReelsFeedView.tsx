@@ -11,10 +11,8 @@ import {
   Volume2,
   VolumeX,
   Play,
-  Pause,
   Music,
   ThumbsDown,
-  RotateCcw,
 } from "lucide-react";
 import { PostItem, ScreenId } from "../app/types";
 
@@ -35,15 +33,13 @@ function ActivePlayer({
   item,
   index,
   muted,
-  onUnmute,
-  onToggleMute,
+  setMuted,
   onWatchSignal,
 }: {
   item: PostItem;
   index: number;
   muted: boolean;
-  onUnmute: () => void;
-  onToggleMute: () => void;
+  setMuted: React.Dispatch<React.SetStateAction<boolean>>;
   onWatchSignal: (watchedSec: number, isCompleted: boolean) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -56,6 +52,7 @@ function ActivePlayer({
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [srcIndex, setSrcIndex] = useState(0);
+  const [progress, setProgress] = useState(0);
 
   const primarySrc = item.videoUrl || SAMPLE_VIDEOS[index % SAMPLE_VIDEOS.length];
   const activeSrc = srcIndex === 0 ? primarySrc : SAMPLE_VIDEOS[(index + srcIndex) % SAMPLE_VIDEOS.length];
@@ -80,6 +77,9 @@ function ActivePlayer({
     const tick = () => {
       const t = v.currentTime;
       const clock = performance.now();
+      if (Number.isFinite(v.duration) && v.duration > 0) {
+        setProgress(Math.min(100, (t / v.duration) * 100));
+      }
       if (!v.paused && !v.seeking && !document.hidden && v.readyState >= 2 && lastClock) {
         const delta = t - previous;
         if (delta > 0 && delta < 2) watchMs += Math.min(delta * 1000, clock - lastClock);
@@ -95,10 +95,16 @@ function ActivePlayer({
 
     const attemptPlay = () => {
       if (document.hidden || cancelled) return;
-      v.play().catch(() => {
+      v.muted = muted;
+      v.play().catch((err: any) => {
         if (cancelled) return;
-        v.muted = true;
-        v.play().catch(() => setPaused(true));
+        if (err?.name === "NotAllowedError" || !v.muted) {
+          v.muted = true;
+          setMuted(true);
+          v.play().catch(() => setPaused(true));
+        } else {
+          setPaused(true);
+        }
       });
     };
 
@@ -123,6 +129,7 @@ function ActivePlayer({
 
     setError("");
     setLoading(true);
+    setProgress(0);
     const onPlaying = () => {
       setPaused(false);
       setLoading(false);
@@ -158,7 +165,7 @@ function ActivePlayer({
       attemptPlay();
     }
 
-    const timer = setInterval(tick, 500);
+    const timer = setInterval(tick, 250);
     return () => {
       cancelled = true;
       clearInterval(timer);
@@ -184,10 +191,6 @@ function ActivePlayer({
   const togglePlay = () => {
     const v = videoRef.current;
     if (!v) return;
-    if (muted) {
-      v.muted = false;
-      onUnmute();
-    }
     if (v.paused) {
       v.play().catch(() => setPaused(true));
     } else {
@@ -197,11 +200,13 @@ function ActivePlayer({
 
   const handleSpeakerClick = () => {
     const v = videoRef.current;
-    if (v) {
-      v.muted = !muted;
-      if (v.paused) v.play().catch(() => {});
+    if (!v) return;
+    const nextMuted = !v.muted;
+    v.muted = nextMuted;
+    setMuted(nextMuted);
+    if (v.paused) {
+      v.play().catch(() => {});
     }
-    onToggleMute();
   };
 
   return (
@@ -217,10 +222,10 @@ function ActivePlayer({
         className="w-full h-full object-cover cursor-pointer"
         aria-label={item.caption || "Reel video"}
       />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/35" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/35" />
 
       {loading && !error && (
-        <div role="status" className="absolute top-16 left-4 z-20 px-3 py-1 rounded-full bg-black/60 text-[11px] font-semibold">
+        <div role="status" className="absolute top-14 left-4 z-20 px-2.5 py-1 rounded-full bg-black/55 text-[11px] font-semibold">
           Buffering…
         </div>
       )}
@@ -244,35 +249,24 @@ function ActivePlayer({
         <button
           onClick={togglePlay}
           aria-label="Play Reel"
-          className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-black/55 backdrop-blur-md flex items-center justify-center border border-white/25 z-10"
+          className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-black/50 backdrop-blur-md flex items-center justify-center border border-white/25 z-10"
         >
           <Play className="w-6 h-6 fill-white text-white ml-0.5" />
         </button>
       )}
 
-      <div className="absolute top-14 right-3 z-20 flex items-center gap-2">
-        {muted && (
-          <button
-            onClick={handleSpeakerClick}
-            className="px-2.5 py-1.5 rounded-full bg-pink-600/90 backdrop-blur-md text-[11px] font-bold flex items-center gap-1 shadow-lg"
-          >
-            <Volume2 className="w-3.5 h-3.5" /> Tap for Audio
-          </button>
-        )}
-        <button
-          onClick={togglePlay}
-          aria-label={paused ? "Play" : "Pause"}
-          className="p-2 rounded-full bg-black/50 backdrop-blur-md border border-white/15"
-        >
-          {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
-        </button>
-        <button
-          onClick={handleSpeakerClick}
-          aria-label={muted ? "Unmute" : "Mute"}
-          className="p-2 rounded-full bg-black/50 backdrop-blur-md border border-white/15"
-        >
-          {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-        </button>
+      {/* Single Speaker Toggle (Top-Right) */}
+      <button
+        onClick={handleSpeakerClick}
+        aria-label={muted ? "Unmute" : "Mute"}
+        className="absolute top-3.5 right-3.5 z-30 w-10 h-10 rounded-full bg-black/45 backdrop-blur-md border border-white/15 flex items-center justify-center text-white"
+      >
+        {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+      </button>
+
+      {/* Thin Progress Line Above Footer */}
+      <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-30 h-[2.5px] bg-white/15">
+        <div className="h-full bg-pink-500 transition-[width] duration-150" style={{ width: `${progress}%` }} />
       </div>
     </>
   );
@@ -280,7 +274,7 @@ function ActivePlayer({
 
 export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps) {
   const [feedTab, setFeedTab] = useState<"foryou" | "following">("foryou");
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(false);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
   const [commentReelId, setCommentReelId] = useState<string | null>(null);
   const [commentText, setCommentText] = useState("");
@@ -373,48 +367,26 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
     n >= 1000000 ? `${(n / 1000000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n);
 
   return (
-    <div className="relative w-full h-[calc(100dvh-124px)] flex flex-col">
-      {/* Top For You / Following Pill + Reset Feed */}
-      <div className="absolute top-3 left-0 right-0 z-30 flex justify-center items-center gap-2 pointer-events-none">
-        <div className="pointer-events-auto flex items-center p-1 rounded-full bg-[#120926]/80 backdrop-blur-xl border border-purple-400/35">
-          <button
-            onClick={() => setFeedTab("foryou")}
-            className={`px-5 py-1.5 rounded-full text-xs font-bold transition ${
-              feedTab === "foryou"
-                ? "bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white"
-                : "text-purple-200"
-            }`}
-          >
-            For You
-          </button>
-          <button
-            onClick={() => setFeedTab("following")}
-            className={`px-5 py-1.5 rounded-full text-xs font-bold transition ${
-              feedTab === "following"
-                ? "bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white"
-                : "text-purple-200"
-            }`}
-          >
-            Following
-          </button>
-        </div>
+    <div className="relative w-full h-full flex flex-col bg-black">
+      {/* Top Overlay: For You | Following with Pink Active Underline */}
+      <div className="absolute top-3.5 left-0 right-0 z-30 flex justify-center items-center gap-7 pointer-events-none">
         <button
-          onClick={() => {
-            setHiddenIds([]);
-            try { localStorage.removeItem("radds_search_history"); } catch {}
-            const apiBase = process.env.NEXT_PUBLIC_API_URL;
-            const token = typeof window !== "undefined" ? localStorage.getItem("radds_access_token") : null;
-            if (apiBase && token) {
-              fetch(`${apiBase}/videos/reset-recommendations`, {
-                method: "POST",
-                headers: { Authorization: `Bearer ${token}` },
-              }).catch(() => {});
-            }
-          }}
-          title="Reset Recommendations"
-          className="pointer-events-auto p-2 rounded-full bg-[#120926]/80 backdrop-blur-xl border border-purple-400/35 text-purple-200 hover:text-white"
+          onClick={() => setFeedTab("foryou")}
+          className="pointer-events-auto flex flex-col items-center gap-1"
         >
-          <RotateCcw className="w-3.5 h-3.5" />
+          <span className={`text-sm font-bold ${feedTab === "foryou" ? "text-white" : "text-white/70"}`}>
+            For You
+          </span>
+          {feedTab === "foryou" && <span className="h-[3px] w-11 rounded-full bg-pink-500" />}
+        </button>
+        <button
+          onClick={() => setFeedTab("following")}
+          className="pointer-events-auto flex flex-col items-center gap-1"
+        >
+          <span className={`text-sm font-bold ${feedTab === "following" ? "text-white" : "text-white/70"}`}>
+            Following
+          </span>
+          {feedTab === "following" && <span className="h-[3px] w-11 rounded-full bg-pink-500" />}
         </button>
       </div>
 
@@ -422,7 +394,7 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
       <div
         ref={scrollerRef}
         onScroll={handleScroll}
-        className="flex-1 w-full overflow-y-scroll snap-y snap-mandatory space-y-0 md:space-y-4 md:py-2"
+        className="flex-1 w-full h-full overflow-y-scroll snap-y snap-mandatory"
       >
         {visiblePosts.length === 0 ? (
           <div className="h-full flex items-center justify-center text-sm text-purple-300">
@@ -433,7 +405,7 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
             <article
               key={item.id}
               data-reel-id={item.id}
-              className="relative w-full max-w-md mx-auto h-[calc(100dvh-132px)] snap-start snap-always shrink-0 bg-black overflow-hidden md:rounded-3xl md:border md:border-purple-500/30"
+              className="relative w-full max-w-md mx-auto h-full snap-start snap-always shrink-0 bg-black overflow-hidden"
             >
               {item.id === activeId ? (
                 <ActivePlayer
@@ -441,8 +413,7 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
                   item={item}
                   index={idx}
                   muted={muted}
-                  onUnmute={() => setMuted(false)}
-                  onToggleMute={() => setMuted((m) => !m)}
+                  setMuted={setMuted}
                   onWatchSignal={(watchedSec, isCompleted) =>
                     sendSignal(item.id, { watchedSec, isCompleted, isSkipped: watchedSec < 3 })
                   }
@@ -452,7 +423,7 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
               )}
 
               {/* Right Engagement Action Rail */}
-              <div className="absolute right-3 bottom-10 z-20 flex flex-col items-center gap-4">
+              <div className="absolute right-3 bottom-12 z-20 flex flex-col items-center gap-4">
                 <button onClick={() => setScreen("profile")} className="relative">
                   <img
                     src={item.image}
@@ -563,7 +534,7 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
               </div>
 
               {/* Bottom Creator Info */}
-              <div className="absolute left-4 right-16 bottom-5 z-20 space-y-1.5">
+              <div className="absolute left-4 right-16 bottom-4 z-20 space-y-1">
                 <button onClick={() => setScreen("profile")} className="flex items-center gap-2">
                   <img
                     src={item.image}
@@ -576,7 +547,7 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
                 <p className="text-sm text-white">{item.caption}</p>
                 <p className="text-xs text-purple-200">{item.hashtags}</p>
                 <p className="text-xs text-pink-300 flex items-center gap-1.5">
-                  <Music className="w-3.5 h-3.5" /> {item.sound}
+                  <Music className="w-3.5 h-3.5" /> {item.sound || "Original Sound • R ADDS"}
                 </p>
               </div>
             </article>

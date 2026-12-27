@@ -1031,7 +1031,11 @@ export default function RAddsApp() {
 
   return (
     <div
-      className="min-h-[100dvh] w-full text-white flex flex-col overflow-x-hidden"
+      className={
+        screen === "reels"
+          ? "h-[100dvh] w-full text-white grid grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
+          : "min-h-[100dvh] w-full text-white flex flex-col overflow-x-hidden"
+      }
       style={{
         background:
           "radial-gradient(circle at 20% 10%, rgba(124,58,237,0.28), transparent 40%), radial-gradient(circle at 80% 80%, rgba(236,72,153,0.22), transparent 45%), #080416",
@@ -1085,7 +1089,7 @@ export default function RAddsApp() {
       </header>
 
       {/* MAIN CONTENT */}
-      <main className={screen === "reels" ? "flex-1 overflow-hidden pb-0" : "flex-1 overflow-y-auto overflow-x-hidden pb-24"}>
+      <main className={screen === "reels" ? "min-h-0 h-full overflow-hidden" : "flex-1 overflow-y-auto overflow-x-hidden pb-24"}>
         {/* ========================================================= */}
         {/* HOME PAGE (matches image copy 16.png)                     */}
         {/* ========================================================= */}
@@ -1747,7 +1751,11 @@ export default function RAddsApp() {
       </main>
 
       {/* PERSISTENT 5-TAB GLASSY FOOTER (matches image copy 16, 17, 18, 22, 23) */}
-      <footer className="fixed bottom-0 left-0 right-0 z-30 bg-[#100826]/95 backdrop-blur-xl border-t border-purple-500/30 px-2 pt-2 safe-bottom flex items-center justify-around">
+      <footer
+        className={`${
+          screen === "reels" ? "relative" : "fixed bottom-0 left-0 right-0"
+        } z-30 bg-[#100826]/95 backdrop-blur-xl border-t border-purple-500/30 px-2 pt-2 safe-bottom flex items-center justify-around`}
+      >
         <button
           onClick={() => setScreen("home")}
           className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl ${
