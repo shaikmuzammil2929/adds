@@ -18,6 +18,7 @@ const MODULES = [
   { key: 'media', label: 'Media Library (S3)', icon: ImageIcon },
   { key: 'users', label: 'User Management', icon: Users },
   { key: 'reels', label: 'Reels Management', icon: Film },
+  { key: 'algorithm', label: 'Reels Algorithm', icon: Sparkles },
   { key: 'photos', label: 'Photos & Stories', icon: Sparkles },
   { key: 'live', label: 'Live Streaming', icon: Radio },
   { key: 'ads', label: 'Advertisement Management', icon: Megaphone },
@@ -58,6 +59,24 @@ export default function AdminPanelPage() {
   const [coinsData, setCoinsData] = useState<any>(null);
   const [finance, setFinance] = useState<any>({ payouts: [], payments: [], walletEntries: [] });
   const [settingsData, setSettingsData] = useState<any>({ settings: [], flags: [], auditLogs: [] });
+  const [algoData, setAlgoData] = useState<any>({
+    config: {
+      isEnabled: true,
+      weightRecentLikes: 0.30,
+      weightSearchHistory: 0.25,
+      weightWatchTime: 0.15,
+      weightCategory: 0.10,
+      weightSaveShare: 0.05,
+      weightFollowedCreator: 0.05,
+      weightTrending: 0.05,
+      weightDiscovery: 0.05,
+      distPersonalizedPct: 70,
+      distTrendingPct: 20,
+      distDiscoveryPct: 10,
+    },
+    topKeywords: [],
+    topReels: [],
+  });
 
   // Forms
   const [cmsForm, setCmsForm] = useState({ sectionKey: '', title: '', subtitle: '', description: '', buttonText: '', buttonUrl: '', imageUrl: '' });
@@ -173,7 +192,7 @@ export default function AdminPanelPage() {
 
   const loadAll = async () => {
     try {
-      const [d, cms, med, u, v, ls, adRes, camp, mon, co, fin, st] = await Promise.all([
+      const [d, cms, med, u, v, ls, adRes, camp, mon, co, fin, st, alg] = await Promise.all([
         adminFetch('/admin/dashboard'),
         adminFetch('/cms/admin/sections'),
         adminFetch('/media'),
@@ -186,6 +205,7 @@ export default function AdminPanelPage() {
         adminFetch('/admin/coins'),
         adminFetch('/admin/finance'),
         adminFetch('/admin/settings'),
+        adminFetch('/admin/algorithm'),
       ]);
       setDash(d);
       setCmsSections(cms.items || []);
@@ -199,6 +219,7 @@ export default function AdminPanelPage() {
       setCoinsData(co);
       setFinance(fin);
       setSettingsData(st);
+      setAlgoData(alg);
     } catch (err: any) {
       setMsg(err.message);
     }
@@ -1114,6 +1135,159 @@ export default function AdminPanelPage() {
                 </button>
               </div>
               {csvPreview && <pre className="text-[11px] bg-tfSecondary p-3 rounded-xl overflow-x-auto">{JSON.stringify(csvPreview, null, 2)}</pre>}
+            </div>
+          </div>
+        )}
+
+        {/* 18. REELS RECOMMENDATION ALGORITHM MANAGEMENT */}
+        {active === 'algorithm' && (
+          <div className="space-y-5">
+            <div className="bg-tfCard p-5 rounded-2xl border border-purple-500/25 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-sm">Personalized Reels Recommendation Engine</h3>
+                <p className="text-xs text-[#B8B3CE]">Configure live scoring weights &amp; 70/20/10 feed distribution without redeployment.</p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={async () => {
+                    const nextEnabled = !algoData.config.isEnabled;
+                    if (previewMode) {
+                      setAlgoData((p: any) => ({ ...p, config: { ...p.config, isEnabled: nextEnabled } }));
+                      setMsg(`Algorithm ${nextEnabled ? 'Enabled' : 'Disabled'}`);
+                      return;
+                    }
+                    await adminFetch('/admin/algorithm', { method: 'PATCH', body: JSON.stringify({ isEnabled: nextEnabled }) });
+                    loadAll();
+                  }}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold ${algoData.config?.isEnabled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-zinc-700 text-zinc-300'}`}
+                >
+                  {algoData.config?.isEnabled ? 'Algorithm: ENABLED' : 'Algorithm: DISABLED'}
+                </button>
+                <button
+                  onClick={async () => {
+                    if (previewMode) {
+                      setAlgoData((p: any) => ({
+                        ...p,
+                        config: {
+                          ...p.config,
+                          isEnabled: true,
+                          weightRecentLikes: 0.30,
+                          weightSearchHistory: 0.25,
+                          weightWatchTime: 0.15,
+                          weightCategory: 0.10,
+                          weightSaveShare: 0.05,
+                          weightFollowedCreator: 0.05,
+                          weightTrending: 0.05,
+                          weightDiscovery: 0.05,
+                          distPersonalizedPct: 70,
+                          distTrendingPct: 20,
+                          distDiscoveryPct: 10,
+                        },
+                      }));
+                      setMsg('Algorithm reset to defaults!');
+                      return;
+                    }
+                    await adminFetch('/admin/algorithm', { method: 'PATCH', body: JSON.stringify({ action: 'RESET_DEFAULT' }) });
+                    setMsg('Algorithm reset to defaults!');
+                    loadAll();
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-amber-500/20 text-amber-300 text-xs font-bold flex items-center gap-1"
+                >
+                  <RotateCcw size={13} /> Reset Defaults
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="bg-tfCard p-5 rounded-2xl border border-purple-500/25 space-y-3">
+                <h4 className="font-bold text-sm">Signal Weightages (0.00 – 1.00)</h4>
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  {[
+                    { key: 'weightRecentLikes', label: 'Recently Liked Reels (30%)' },
+                    { key: 'weightSearchHistory', label: 'Search History (25%)' },
+                    { key: 'weightWatchTime', label: 'Watch Time & Completion (15%)' },
+                    { key: 'weightCategory', label: 'Viewed Categories (10%)' },
+                    { key: 'weightSaveShare', label: 'Saved & Shared (5%)' },
+                    { key: 'weightFollowedCreator', label: 'Followed Creators (5%)' },
+                    { key: 'weightTrending', label: 'Trending Reels (5%)' },
+                    { key: 'weightDiscovery', label: 'New Content Discovery (5%)' },
+                  ].map((f) => (
+                    <label key={f.key} className="space-y-1">
+                      <span className="text-[#B8B3CE] block">{f.label}</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        max="1"
+                        value={algoData.config?.[f.key] ?? 0}
+                        onChange={(e) =>
+                          setAlgoData((p: any) => ({ ...p, config: { ...p.config, [f.key]: Number(e.target.value) } }))
+                        }
+                        className="w-full bg-tfSecondary p-2 rounded-xl text-xs"
+                      />
+                    </label>
+                  ))}
+                </div>
+                <button
+                  onClick={async () => {
+                    if (previewMode) {
+                      setMsg('Algorithm weights saved!');
+                      return;
+                    }
+                    await adminFetch('/admin/algorithm', { method: 'PATCH', body: JSON.stringify(algoData.config) });
+                    setMsg('Algorithm weights saved & synced to live feed!');
+                    loadAll();
+                  }}
+                  className="px-5 py-2 rounded-xl bg-tfPurple font-bold text-xs"
+                >
+                  Save Algorithm Weights
+                </button>
+              </div>
+
+              <div className="bg-tfCard p-5 rounded-2xl border border-purple-500/25 space-y-3">
+                <h4 className="font-bold text-sm">Feed Distribution &amp; Search Analytics</h4>
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <label className="space-y-1">
+                    <span className="text-[#B8B3CE] block">Personalized %</span>
+                    <input
+                      type="number"
+                      value={algoData.config?.distPersonalizedPct ?? 70}
+                      onChange={(e) => setAlgoData((p: any) => ({ ...p, config: { ...p.config, distPersonalizedPct: Number(e.target.value) } }))}
+                      className="w-full bg-tfSecondary p-2 rounded-xl"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[#B8B3CE] block">Trending %</span>
+                    <input
+                      type="number"
+                      value={algoData.config?.distTrendingPct ?? 20}
+                      onChange={(e) => setAlgoData((p: any) => ({ ...p, config: { ...p.config, distTrendingPct: Number(e.target.value) } }))}
+                      className="w-full bg-tfSecondary p-2 rounded-xl"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[#B8B3CE] block">Discovery %</span>
+                    <input
+                      type="number"
+                      value={algoData.config?.distDiscoveryPct ?? 10}
+                      onChange={(e) => setAlgoData((p: any) => ({ ...p, config: { ...p.config, distDiscoveryPct: Number(e.target.value) } }))}
+                      className="w-full bg-tfSecondary p-2 rounded-xl"
+                    />
+                  </label>
+                </div>
+                <div className="text-xs font-bold pt-2">Top Search Keywords</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(algoData.topKeywords || []).length === 0 ? (
+                    <span className="text-xs text-[#B8B3CE]">Search queries from users appear here live.</span>
+                  ) : (
+                    algoData.topKeywords.map((kw: any) => (
+                      <span key={kw.id} className="px-2.5 py-1 rounded-full bg-tfSecondary text-[11px]">
+                        {kw.keyword} ({kw.searchCount})
+                      </span>
+                    ))
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         )}

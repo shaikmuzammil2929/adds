@@ -283,4 +283,55 @@ describe('TicketFree Unified Backend API Acceptance Tests', () => {
     expect(preview.body.preview).toBe(true);
     expect(preview.body.count).toBe(1);
   });
+
+  it('Reels Recommendation Algorithm: tracks search & watch signals, ranks personalized feed, and supports Admin config', async () => {
+    const searchRes = await request(app)
+      .get('/api/v1/explore?q=food')
+      .set('Authorization', `Bearer ${creatorToken}`);
+    expect(searchRes.status).toBe(200);
+
+    const feed1 = await request(app)
+      .get('/api/v1/feed?tab=for_you')
+      .set('Authorization', `Bearer ${creatorToken}`);
+    expect(feed1.status).toBe(200);
+    expect(feed1.body.algorithmEnabled).toBe(true);
+    expect(feed1.body.personalized).toBe(true);
+    expect(Array.isArray(feed1.body.items)).toBe(true);
+
+    const targetVideoId = feed1.body.items[0]?.id;
+    if (targetVideoId) {
+      const sig = await request(app)
+        .post(`/api/v1/videos/${targetVideoId}/signal`)
+        .set('Authorization', `Bearer ${creatorToken}`)
+        .send({ watchedSec: 15, durationSec: 15, isCompleted: true });
+      expect(sig.status).toBe(200);
+      expect(sig.body.recorded).toBe(true);
+    }
+
+    const adminAlgo = await request(app)
+      .get('/api/v1/admin/algorithm')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminAlgo.status).toBe(200);
+    expect(adminAlgo.body.config.weightRecentLikes).toBe(0.3);
+
+    const patchAlgo = await request(app)
+      .patch('/api/v1/admin/algorithm')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ weightSearchHistory: 0.30, weightRecentLikes: 0.25 });
+    expect(patchAlgo.status).toBe(200);
+    expect(patchAlgo.body.config.weightSearchHistory).toBe(0.3);
+
+    const resetAlgo = await request(app)
+      .patch('/api/v1/admin/algorithm')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ action: 'RESET_DEFAULT' });
+    expect(resetAlgo.status).toBe(200);
+    expect(resetAlgo.body.config.weightRecentLikes).toBe(0.3);
+
+    const resetUser = await request(app)
+      .post('/api/v1/videos/reset-recommendations')
+      .set('Authorization', `Bearer ${creatorToken}`);
+    expect(resetUser.status).toBe(200);
+    expect(resetUser.body.reset).toBe(true);
+  });
 });

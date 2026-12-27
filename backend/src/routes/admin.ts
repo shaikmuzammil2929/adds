@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireRole, writeAuditLog } from '../middleware/auth';
 import { getProviderStatuses } from '../adapters/providers';
+import { getRecommendationConfig } from '../lib/recommender';
 import {
   calculateCampaignWinners,
   calculateMonthlyCreatorStatements,
@@ -842,6 +843,71 @@ router.post('/csv/import', requireRole('ADMIN'), async (req, res) => {
 
   await writeAuditLog({ actorId: req.user!.id, action: 'CSV_IMPORT_COMMITTED', entity: target, entityId: String(imported) });
   res.json({ imported });
+});
+
+// 18. Reels Recommendation Algorithm Management
+router.get('/algorithm', requireRole('ADMIN', 'MODERATOR'), async (_req, res) => {
+  const [config, topKeywords, topReels] = await Promise.all([
+    getRecommendationConfig(),
+    prisma.userSearchHistory.findMany({ orderBy: { searchCount: 'desc' }, take: 20 }),
+    prisma.video.findMany({
+      where: { moderationStatus: 'APPROVED' },
+      select: { id: true, title: true, category: true, rawViews: true, verifiedViews: true, likesCount: true },
+      orderBy: [{ likesCount: 'desc' }, { verifiedViews: 'desc' }],
+      take: 15,
+    }),
+  ]);
+  res.json({ config, topKeywords, topReels });
+});
+
+router.patch('/algorithm', requireRole('ADMIN'), async (req, res) => {
+  const body = req.body as Record<string, any>;
+  if (body.action === 'RESET_DEFAULT') {
+    const reset = await prisma.recommendationConfig.upsert({
+      where: { id: 'default' },
+      update: {
+        isEnabled: true,
+        weightRecentLikes: 0.30,
+        weightSearchHistory: 0.25,
+        weightWatchTime: 0.15,
+        weightCategory: 0.10,
+        weightSaveShare: 0.05,
+        weightFollowedCreator: 0.05,
+        weightTrending: 0.05,
+        weightDiscovery: 0.05,
+        distPersonalizedPct: 70,
+        distTrendingPct: 20,
+        distDiscoveryPct: 10,
+      },
+      create: { id: 'default' },
+    });
+    await writeAuditLog({ actorId: req.user!.id, action: 'ALGORITHM_RESET_DEFAULT', entity: 'RecommendationConfig', entityId: 'default' });
+    return res.json({ config: reset });
+  }
+
+  const config = await prisma.recommendationConfig.upsert({
+    where: { id: 'default' },
+    update: {
+      ...(typeof body.isEnabled === 'boolean' ? { isEnabled: body.isEnabled } : {}),
+      ...(body.weightRecentLikes !== undefined ? { weightRecentLikes: Number(body.weightRecentLikes) } : {}),
+      ...(body.weightSearchHistory !== undefined ? { weightSearchHistory: Number(body.weightSearchHistory) } : {}),
+      ...(body.weightWatchTime !== undefined ? { weightWatchTime: Number(body.weightWatchTime) } : {}),
+      ...(body.weightCategory !== undefined ? { weightCategory: Number(body.weightCategory) } : {}),
+      ...(body.weightSaveShare !== undefined ? { weightSaveShare: Number(body.weightSaveShare) } : {}),
+      ...(body.weightFollowedCreator !== undefined ? { weightFollowedCreator: Number(body.weightFollowedCreator) } : {}),
+      ...(body.weightTrending !== undefined ? { weightTrending: Number(body.weightTrending) } : {}),
+      ...(body.weightDiscovery !== undefined ? { weightDiscovery: Number(body.weightDiscovery) } : {}),
+      ...(body.distPersonalizedPct !== undefined ? { distPersonalizedPct: Number(body.distPersonalizedPct) } : {}),
+      ...(body.distTrendingPct !== undefined ? { distTrendingPct: Number(body.distTrendingPct) } : {}),
+      ...(body.distDiscoveryPct !== undefined ? { distDiscoveryPct: Number(body.distDiscoveryPct) } : {}),
+      ...(Array.isArray(body.featuredVideoIds) ? { featuredVideoIdsJson: JSON.stringify(body.featuredVideoIds) } : {}),
+      ...(Array.isArray(body.trendingVideoIds) ? { trendingVideoIdsJson: JSON.stringify(body.trendingVideoIds) } : {}),
+    },
+    create: { id: 'default' },
+  });
+
+  await writeAuditLog({ actorId: req.user!.id, action: 'ALGORITHM_CONFIG_UPDATED', entity: 'RecommendationConfig', entityId: 'default' });
+  return res.json({ config });
 });
 
 export default router;

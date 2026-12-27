@@ -1,11 +1,29 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
+import { optionalAuth } from '../middleware/auth';
 
 const router = Router();
 
-router.get('/', async (req, res) => {
-  const q = (req.query.q as string) || '';
-  const category = (req.query.category as string) || '';
+router.get('/', optionalAuth, async (req, res) => {
+  const q = ((req.query.q as string) || '').trim();
+  const category = ((req.query.category as string) || '').trim();
+
+  if (req.user && (q || (category && category !== 'Trending'))) {
+    const keyword = (q || category).toLowerCase();
+    await prisma.userSearchHistory.upsert({
+      where: { userId_keyword: { userId: req.user.id, keyword } },
+      update: {
+        searchCount: { increment: 1 },
+        lastSearchedAt: new Date(),
+        ...(category && category !== 'Trending' ? { category } : {}),
+      },
+      create: {
+        userId: req.user.id,
+        keyword,
+        category: category && category !== 'Trending' ? category : null,
+      },
+    });
+  }
 
   const [totalViewsAgg, activeChallenges, totalCreators, trendingVideos, trendingCreators] = await Promise.all([
     prisma.video.aggregate({ _sum: { rawViews: true, verifiedViews: true } }),

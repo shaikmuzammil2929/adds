@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { authenticate, optionalAuth } from '../middleware/auth';
 import { getSignedUploadTarget } from '../adapters/providers';
+import { generatePersonalizedReelsFeed } from '../lib/recommender';
 
 const router = Router();
 
@@ -10,6 +11,15 @@ router.get('/feed', optionalAuth, async (req, res) => {
   const tab = (req.query.tab as string) || 'for_you';
   const limit = Math.min(Number(req.query.limit) || 15, 50);
   const cursor = req.query.cursor as string | undefined;
+
+  if (tab === 'for_you' && !cursor) {
+    const result = await generatePersonalizedReelsFeed({
+      userId: req.user?.id,
+      limit,
+      cursor,
+    });
+    return res.json(result);
+  }
 
   let followingIds: string[] = [];
   if (tab === 'following' && req.user) {
@@ -279,6 +289,66 @@ router.post('/videos/:id/report', authenticate, async (req, res) => {
     },
   });
   return res.status(201).json(c);
+});
+
+router.post('/videos/:id/signal', authenticate, async (req, res) => {
+  const videoId = String(req.params.id);
+  const body = req.body as {
+    watchedSec?: number;
+    durationSec?: number;
+    isCompleted?: boolean;
+    rewatchCount?: number;
+    isSkipped?: boolean;
+    isNotInterested?: boolean;
+    isReported?: boolean;
+    profileVisited?: boolean;
+    shared?: boolean;
+  };
+  const watchedSec = Math.max(0, Number(body.watchedSec || 0));
+  const durationSec = Math.max(1, Number(body.durationSec || 15));
+  const completionRate = Math.min(1, watchedSec / durationSec);
+
+  const existing = await prisma.userReelSignal.findUnique({
+    where: { userId_videoId: { userId: req.user!.id, videoId } },
+  });
+
+  const signal = await prisma.userReelSignal.upsert({
+    where: { userId_videoId: { userId: req.user!.id, videoId } },
+    update: {
+      watchedSec: Math.max(existing?.watchedSec || 0, watchedSec),
+      completionRate: Math.max(existing?.completionRate || 0, completionRate),
+      ...(body.isCompleted !== undefined ? { isCompleted: body.isCompleted || existing?.isCompleted } : {}),
+      ...(body.rewatchCount ? { rewatchCount: { increment: body.rewatchCount } } : {}),
+      ...(body.isSkipped !== undefined ? { isSkipped: body.isSkipped } : {}),
+      ...(body.isNotInterested !== undefined ? { isNotInterested: body.isNotInterested } : {}),
+      ...(body.isReported !== undefined ? { isReported: body.isReported } : {}),
+      ...(body.profileVisited !== undefined ? { profileVisited: body.profileVisited } : {}),
+      ...(body.shared !== undefined ? { shared: body.shared } : {}),
+    },
+    create: {
+      userId: req.user!.id,
+      videoId,
+      watchedSec,
+      completionRate,
+      isCompleted: Boolean(body.isCompleted || completionRate >= 0.85),
+      rewatchCount: Number(body.rewatchCount || 0),
+      isSkipped: Boolean(body.isSkipped),
+      isNotInterested: Boolean(body.isNotInterested),
+      isReported: Boolean(body.isReported),
+      profileVisited: Boolean(body.profileVisited),
+      shared: Boolean(body.shared),
+    },
+  });
+
+  return res.json({ recorded: true, signal });
+});
+
+router.post('/videos/reset-recommendations', authenticate, async (req, res) => {
+  await Promise.all([
+    prisma.userSearchHistory.deleteMany({ where: { userId: req.user!.id } }),
+    prisma.userReelSignal.deleteMany({ where: { userId: req.user!.id } }),
+  ]);
+  return res.json({ reset: true });
 });
 
 export default router;

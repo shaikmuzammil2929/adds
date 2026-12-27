@@ -12,6 +12,8 @@ import {
   Play,
   Pause,
   Music,
+  ThumbsDown,
+  RotateCcw,
 } from "lucide-react";
 import { PostItem, ScreenId } from "../app/types";
 
@@ -38,6 +40,8 @@ function ReelCard({
   onComment,
   onMore,
   onProfile,
+  onNotInterested,
+  onWatchSignal,
 }: {
   item: PostItem;
   index: number;
@@ -48,10 +52,13 @@ function ReelCard({
   onComment: () => void;
   onMore: () => void;
   onProfile: () => void;
+  onNotInterested: () => void;
+  onWatchSignal: (watchedSec: number, isCompleted: boolean) => void;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [playing, setPlaying] = useState(false);
+  const watchStartRef = useRef<number | null>(null);
 
   const videoSrc = item.videoUrl || SAMPLE_VIDEOS[index % SAMPLE_VIDEOS.length];
 
@@ -64,8 +71,14 @@ function ReelCard({
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
+            watchStartRef.current = Date.now();
             vid.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
           } else {
+            if (watchStartRef.current) {
+              const watchedSec = Math.round((Date.now() - watchStartRef.current) / 1000);
+              watchStartRef.current = null;
+              onWatchSignal(watchedSec, vid.duration ? watchedSec >= vid.duration * 0.85 : watchedSec >= 10);
+            }
             vid.pause();
             setPlaying(false);
           }
@@ -76,7 +89,7 @@ function ReelCard({
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [onWatchSignal]);
 
   const togglePlay = () => {
     const vid = videoRef.current;
@@ -167,6 +180,11 @@ function ReelCard({
           <span className="text-xs font-bold">{formatCompact(item.shares)}</span>
         </button>
 
+        <button onClick={onNotInterested} aria-label="Not interested" title="Not Interested" className="flex flex-col items-center gap-0.5">
+          <ThumbsDown className="w-6 h-6 text-white/85" />
+          <span className="text-[10px]">Hide</span>
+        </button>
+
         <button onClick={onMore} aria-label="More options">
           <MoreHorizontal className="w-6 h-6 text-white" />
         </button>
@@ -196,17 +214,55 @@ function ReelCard({
 export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps) {
   const [feedTab, setFeedTab] = useState<"foryou" | "following">("foryou");
   const [muted, setMuted] = useState(true);
+  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
 
-  const visiblePosts = feedTab === "following" ? posts.slice(0, 3) : posts;
+  const sendSignal = (videoId: string, payload: Record<string, any>) => {
+    const apiBase = process.env.NEXT_PUBLIC_API_URL;
+    const token = typeof window !== "undefined" ? localStorage.getItem("radds_access_token") : null;
+    if (apiBase && token) {
+      fetch(`${apiBase}/videos/${videoId}/signal`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(payload),
+      }).catch(() => {});
+    }
+  };
+
+  const rankedForYou = React.useMemo(() => {
+    let searchTerms: string[] = [];
+    try {
+      const raw = localStorage.getItem("radds_search_history");
+      if (raw) searchTerms = JSON.parse(raw);
+    } catch {}
+    const likedTags = posts
+      .filter((p) => p.liked)
+      .flatMap((p) => `${p.hashtags} ${p.caption}`.toLowerCase().split(/\s+/));
+
+    return [...posts]
+      .filter((p) => !hiddenIds.includes(p.id))
+      .sort((a, b) => {
+        const textA = `${a.caption} ${a.hashtags} ${a.creator}`.toLowerCase();
+        const textB = `${b.caption} ${b.hashtags} ${b.creator}`.toLowerCase();
+        const scoreA =
+          searchTerms.reduce((s, t) => s + (textA.includes(t) ? 3 : 0), 0) +
+          likedTags.reduce((s, t) => s + (t.length > 2 && textA.includes(t) ? 1.5 : 0), 0);
+        const scoreB =
+          searchTerms.reduce((s, t) => s + (textB.includes(t) ? 3 : 0), 0) +
+          likedTags.reduce((s, t) => s + (t.length > 2 && textB.includes(t) ? 1.5 : 0), 0);
+        return scoreB - scoreA;
+      });
+  }, [posts, hiddenIds]);
+
+  const visiblePosts = feedTab === "following" ? posts.filter((p) => !hiddenIds.includes(p.id)).slice(0, 3) : rankedForYou;
 
   return (
     <div className="relative w-full h-[calc(100dvh-124px)] flex flex-col">
-      {/* Top For You / Following Pill (matches image copy 29.png) */}
-      <div className="absolute top-3 left-0 right-0 z-30 flex justify-center pointer-events-none">
+      {/* Top For You / Following Pill + Reset Feed */}
+      <div className="absolute top-3 left-0 right-0 z-30 flex justify-center items-center gap-2 pointer-events-none">
         <div className="pointer-events-auto flex items-center p-1 rounded-full bg-[#120926]/80 backdrop-blur-xl border border-purple-400/35">
           <button
             onClick={() => setFeedTab("foryou")}
-            className={`px-6 py-1.5 rounded-full text-xs font-bold transition ${
+            className={`px-5 py-1.5 rounded-full text-xs font-bold transition ${
               feedTab === "foryou"
                 ? "bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white"
                 : "text-purple-200"
@@ -216,7 +272,7 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
           </button>
           <button
             onClick={() => setFeedTab("following")}
-            className={`px-6 py-1.5 rounded-full text-xs font-bold transition ${
+            className={`px-5 py-1.5 rounded-full text-xs font-bold transition ${
               feedTab === "following"
                 ? "bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white"
                 : "text-purple-200"
@@ -225,6 +281,24 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
             Following
           </button>
         </div>
+        <button
+          onClick={() => {
+            setHiddenIds([]);
+            try { localStorage.removeItem("radds_search_history"); } catch {}
+            const apiBase = process.env.NEXT_PUBLIC_API_URL;
+            const token = typeof window !== "undefined" ? localStorage.getItem("radds_access_token") : null;
+            if (apiBase && token) {
+              fetch(`${apiBase}/videos/reset-recommendations`, {
+                method: "POST",
+                headers: { Authorization: `Bearer ${token}` },
+              }).catch(() => {});
+            }
+          }}
+          title="Reset Recommendations"
+          className="pointer-events-auto p-2 rounded-full bg-[#120926]/80 backdrop-blur-xl border border-purple-400/35 text-purple-200 hover:text-white"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+        </button>
       </div>
 
       {/* Vertical Snap-Scrolling Container */}
@@ -250,14 +324,22 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
                   )
                 )
               }
-              onShare={() =>
+              onShare={() => {
+                sendSignal(item.id, { shared: true });
                 setPosts((prev) =>
                   prev.map((p) => (p.id === item.id ? { ...p, shares: p.shares + 1 } : p))
-                )
-              }
+                );
+              }}
               onComment={() => setScreen("messages")}
               onMore={() => setScreen("myProfileHub")}
               onProfile={() => setScreen("profile")}
+              onNotInterested={() => {
+                sendSignal(item.id, { isNotInterested: true });
+                setHiddenIds((prev) => [...prev, item.id]);
+              }}
+              onWatchSignal={(watchedSec, isCompleted) =>
+                sendSignal(item.id, { watchedSec, isCompleted, isSkipped: watchedSec < 3 })
+              }
             />
           ))
         )}
