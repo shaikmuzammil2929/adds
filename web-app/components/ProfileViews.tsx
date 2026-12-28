@@ -35,9 +35,10 @@ interface ProfileViewsProps {
   screen: ScreenId;
   setScreen: (s: ScreenId) => void;
   posts: PostItem[];
+  onSelectReel?: (id: string) => void;
 }
 
-export function ProfileViews({ screen, setScreen, posts }: ProfileViewsProps) {
+export function ProfileViews({ screen, setScreen, posts, onSelectReel }: ProfileViewsProps) {
   const [tab, setTab] = useState<"Reels" | "Photos" | "Stories" | "Tagged">("Reels");
   const [fullName, setFullName] = useState("Emma Wilson");
   const [username, setUsername] = useState("emmawilson");
@@ -425,10 +426,27 @@ export function ProfileViews({ screen, setScreen, posts }: ProfileViewsProps) {
         {posts.map((p) => (
           <button
             key={p.id}
-            onClick={() => setScreen("home")}
+            onClick={() => {
+              if (onSelectReel) {
+                onSelectReel(p.id);
+              } else {
+                setScreen("reels");
+              }
+            }}
             className="relative aspect-[3/4] rounded-xl overflow-hidden bg-[#140B33] border border-purple-500/20"
           >
-            <img src={p.image} alt={p.caption} className="w-full h-full object-cover" />
+            {p.videoUrl && p.image.includes("unsplash.com") ? (
+              <video
+                src={`${p.videoUrl}#t=0.1`}
+                preload="metadata"
+                muted
+                playsInline
+                style={{ filter: p.filterStyle || "none" }}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <img src={p.image} alt={p.caption} style={{ filter: p.filterStyle || "none" }} className="w-full h-full object-cover" />
+            )}
             <div className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/60 text-[10px] font-bold flex items-center gap-1">
               <Play className="w-2.5 h-2.5 fill-white" /> {p.viewsLabel}
             </div>

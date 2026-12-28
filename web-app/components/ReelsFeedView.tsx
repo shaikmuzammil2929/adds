@@ -228,6 +228,7 @@ function ActivePlayer({
         onPlay={() => audioRef.current?.play().catch(() => {})}
         onPause={() => audioRef.current?.pause()}
         onClick={togglePlay}
+        style={{ filter: item.filterStyle || "none" }}
         className="w-full h-full object-cover cursor-pointer"
         aria-label={item.caption || "Reel video"}
       />

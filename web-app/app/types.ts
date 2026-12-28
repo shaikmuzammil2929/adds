@@ -46,6 +46,7 @@ export interface PostItem {
   image: string;
   videoUrl?: string;
   audioUrl?: string;
+  filterStyle?: string;
   viewsLabel: string;
 }
 

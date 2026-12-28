@@ -27,6 +27,7 @@ import cmsRoutes from './routes/cms';
 import mediaRoutes from './routes/media';
 import reelsRoutes from './routes/reels';
 import searchRoutes from './routes/search';
+import paymentsRoutes from './routes/payments';
 
 export function createApp() {
   const app = express();
@@ -97,6 +98,8 @@ export function createApp() {
   app.use('/api/v1/search', searchRoutes);
   app.use('/api', reelsRoutes);
   app.use('/api/upload', mediaRoutes);
+  app.use('/api/payments', paymentsRoutes);
+  app.use('/api/v1/payments', paymentsRoutes);
 
   return app;
 }

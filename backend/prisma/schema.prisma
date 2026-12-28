@@ -119,6 +119,7 @@ model Video {
   thumbnailUrl     String?
   durationSec      Int      @default(15)
   hashtags         String   @default("")
+  filterStyle      String   @default("none")
   soundTitle       String   @default("Original Sound - TicketFree")
   locationName     String?
   visibility       String   @default("PUBLIC") // PUBLIC, FOLLOWERS, PRIVATE

@@ -514,11 +514,21 @@ router.post('/refresh', async (req, res) => {
   }
 });
 
+router.get('/me', authenticate, async (req, res) => {
+  const user = await prisma.user.findUnique({
+    where: { id: req.user!.id },
+    select: { id: true, username: true, displayName: true, email: true, role: true, avatarUrl: true, bio: true, language: true, isVerified: true },
+  });
+  if (!user) return res.status(404).json({ error: 'NOT_FOUND' });
+  return res.json({ user });
+});
+
 router.post('/logout', authenticate, async (req, res) => {
   await prisma.userSession.updateMany({
     where: { userId: req.user!.id, revokedAt: null },
     data: { revokedAt: new Date() },
   });
+  res.clearCookie('radds_session', { path: '/' });
   return res.json({ loggedOut: true });
 });
 

@@ -20,7 +20,15 @@ export const JWT_SECRET = process.env.JWT_SECRET || 'ticketfree-dev-jwt-secret-k
 export const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'ticketfree-dev-refresh-secret-key-2026-32';
 
 export function signAccessToken(user: AuthUser): string {
-  return jwt.sign({ id: user.id, role: user.role, username: user.username }, JWT_SECRET, { expiresIn: '2h' });
+  return jwt.sign({ id: user.id, role: user.role, username: user.username }, JWT_SECRET, { expiresIn: '30d' });
+}
+
+export function extractToken(req: Request): string | null {
+  const header = req.headers.authorization;
+  if (header && header.startsWith('Bearer ')) return header.slice(7);
+  const cookieHeader = req.headers.cookie || '';
+  const match = cookieHeader.match(/(?:^|;\s*)radds_session=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
 }
 
 export function signRefreshToken(user: AuthUser): string {
@@ -28,12 +36,11 @@ export function signRefreshToken(user: AuthUser): string {
 }
 
 export function authenticate(req: Request, res: Response, next: NextFunction) {
-  const header = req.headers.authorization;
-  if (!header || !header.startsWith('Bearer ')) {
+  const token = extractToken(req);
+  if (!token) {
     return res.status(401).json({ error: 'UNAUTHORIZED', message: 'Authentication required' });
   }
   try {
-    const token = header.slice(7);
     const decoded = jwt.verify(token, JWT_SECRET) as AuthUser;
     req.user = decoded;
     next();

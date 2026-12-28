@@ -50,7 +50,7 @@ interface CreateFlowsProps {
     caption: string,
     hashtags: string,
     type: string,
-    extra?: { id?: string; videoUrl?: string; audioUrl?: string; sound?: string; image?: string; creator?: string }
+    extra?: { id?: string; videoUrl?: string; audioUrl?: string; sound?: string; image?: string; creator?: string; filterStyle?: string }
   ) => void;
 }
 
@@ -263,6 +263,19 @@ export function CreateFlows({ screen, setScreen, onPublishPost }: CreateFlowsPro
         const token = typeof window !== "undefined" ? localStorage.getItem("radds_access_token") : null;
         let createdId: string | undefined;
 
+        const filterCss =
+          selectedFilter === "Warm"
+            ? "sepia(0.35) saturate(1.3)"
+            : selectedFilter === "Cool"
+            ? "hue-rotate(18deg) saturate(1.15)"
+            : selectedFilter === "Vivid"
+            ? "contrast(1.2) saturate(1.45)"
+            : selectedFilter === "Vintage"
+            ? "sepia(0.55) contrast(0.95)"
+            : selectedFilter === "B&W"
+            ? "grayscale(1) contrast(1.15)"
+            : "none";
+
         if (apiBase && !apiBase.includes("your-backend-domain.com") && token) {
           const res = await fetch(`${apiBase}/videos`, {
             method: "POST",
@@ -275,6 +288,7 @@ export function CreateFlows({ screen, setScreen, onPublishPost }: CreateFlowsPro
               playbackUrl: finalVideoUrl,
               thumbnailUrl: previewImg,
               hashtags,
+              filterStyle: filterCss,
               soundTitle: finalSound,
               locationName: location,
               isSponsored: disclosure,
@@ -291,6 +305,7 @@ export function CreateFlows({ screen, setScreen, onPublishPost }: CreateFlowsPro
           videoUrl: finalVideoUrl,
           audioUrl: finalAudioUrl,
           sound: finalSound,
+          filterStyle: filterCss,
         });
         setStep(1);
         setVideoFile(null);

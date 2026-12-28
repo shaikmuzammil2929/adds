@@ -460,7 +460,7 @@ export default function RAddsApp() {
     caption: string,
     hashtags: string,
     type: string,
-    extra?: { id?: string; videoUrl?: string; audioUrl?: string; sound?: string; image?: string; creator?: string }
+    extra?: { id?: string; videoUrl?: string; audioUrl?: string; sound?: string; image?: string; creator?: string; filterStyle?: string }
   ) => {
     setPosts((prev) => [
       {
@@ -476,6 +476,7 @@ export default function RAddsApp() {
         image: extra?.image || "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=700&q=80",
         videoUrl: extra?.videoUrl,
         audioUrl: extra?.audioUrl,
+        filterStyle: extra?.filterStyle || "none",
         viewsLabel: "1",
       },
       ...prev,
@@ -1772,7 +1773,15 @@ export default function RAddsApp() {
           screen === "myProfileHub" ||
           screen === "settings" ||
           screen === "quickActions") && (
-          <ProfileViews screen={screen} setScreen={setScreen} posts={posts} />
+          <ProfileViews
+            screen={screen}
+            setScreen={setScreen}
+            posts={posts}
+            onSelectReel={(id) => {
+              setSelectedReelId(id);
+              setScreen("reels");
+            }}
+          />
         )}
 
         {(screen === "creatorHub" ||
