@@ -43,6 +43,7 @@ function ActivePlayer({
   onWatchSignal: (watchedSec: number, isCompleted: boolean) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const hlsRef = useRef<Hls | null>(null);
   const callbackRef = useRef(onWatchSignal);
   callbackRef.current = onWatchSignal;
@@ -185,27 +186,32 @@ function ActivePlayer({
   }, [item.id, activeSrc, isHls, attempt, srcIndex]);
 
   useEffect(() => {
-    if (videoRef.current) videoRef.current.muted = muted;
-  }, [muted]);
+    if (videoRef.current) videoRef.current.muted = Boolean(item.audioUrl) || muted;
+    if (audioRef.current) audioRef.current.muted = muted;
+  }, [muted, item.audioUrl]);
 
   const togglePlay = () => {
     const v = videoRef.current;
     if (!v) return;
     if (v.paused) {
       v.play().catch(() => setPaused(true));
+      audioRef.current?.play().catch(() => {});
     } else {
       v.pause();
+      audioRef.current?.pause();
     }
   };
 
   const handleSpeakerClick = () => {
     const v = videoRef.current;
     if (!v) return;
-    const nextMuted = !v.muted;
-    v.muted = nextMuted;
+    const nextMuted = !muted;
+    v.muted = Boolean(item.audioUrl) || nextMuted;
+    if (audioRef.current) audioRef.current.muted = nextMuted;
     setMuted(nextMuted);
     if (v.paused) {
       v.play().catch(() => {});
+      audioRef.current?.play().catch(() => {});
     }
   };
 
@@ -214,14 +220,19 @@ function ActivePlayer({
       <video
         ref={videoRef}
         poster={item.image}
-        muted={muted}
+        muted={Boolean(item.audioUrl) || muted}
         playsInline
         loop
         preload="metadata"
+        onPlay={() => audioRef.current?.play().catch(() => {})}
+        onPause={() => audioRef.current?.pause()}
         onClick={togglePlay}
         className="w-full h-full object-cover cursor-pointer"
         aria-label={item.caption || "Reel video"}
       />
+      {item.audioUrl && (
+        <audio ref={audioRef} src={item.audioUrl} loop muted={muted} />
+      )}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/35" />
 
       {loading && !error && (
@@ -489,11 +500,19 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
                 </button>
 
                 <button
-                  onClick={() => {
+                  onClick={async () => {
                     sendSignal(item.id, { shared: true });
                     setPosts((prev) =>
                       prev.map((p) => (p.id === item.id ? { ...p, shares: p.shares + 1 } : p))
                     );
+                    const shareUrl = `${window.location.origin}/?reel=${encodeURIComponent(item.id)}`;
+                    try {
+                      if (navigator.share) {
+                        await navigator.share({ title: `${item.creator} on R ADDS`, text: item.caption, url: shareUrl });
+                      } else if (navigator.clipboard) {
+                        await navigator.clipboard.writeText(shareUrl);
+                      }
+                    } catch {}
                   }}
                   className="flex flex-col items-center gap-1"
                 >

@@ -45,6 +45,7 @@ export interface PostItem {
   liked?: boolean;
   image: string;
   videoUrl?: string;
+  audioUrl?: string;
   viewsLabel: string;
 }
 

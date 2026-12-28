@@ -432,24 +432,31 @@ export default function RAddsApp() {
   const unreadNotifCount = notifications.filter((n) => n.unread).length;
   const unreadMsgCount = chats.reduce((s, c) => s + c.unread, 0);
 
-  const handlePublishPost = (caption: string, hashtags: string, type: string) => {
+  const handlePublishPost = (
+    caption: string,
+    hashtags: string,
+    type: string,
+    extra?: { id?: string; videoUrl?: string; audioUrl?: string; sound?: string; image?: string; creator?: string }
+  ) => {
     setPosts((prev) => [
       {
-        id: String(Date.now()),
-        creator: "@emmawilson",
+        id: extra?.id || String(Date.now()),
+        creator: extra?.creator || `@${authName.toLowerCase().replace(/\s+/g, "_") || "creator"}`,
         caption,
         hashtags,
-        sound: `Original ${type} - R ADDS`,
-        likes: 1,
+        sound: extra?.sound || `Original ${type} - R ADDS`,
+        likes: 0,
         comments: 0,
         shares: 0,
         liked: false,
-        image: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=700&q=80",
+        image: extra?.image || "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=700&q=80",
+        videoUrl: extra?.videoUrl,
+        audioUrl: extra?.audioUrl,
         viewsLabel: "1",
       },
       ...prev,
     ]);
-    setScreen("home");
+    setScreen(type === "Reel" ? "reels" : "home");
   };
 
   // =========================================================

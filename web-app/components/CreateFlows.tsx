@@ -34,13 +34,59 @@ import {
   FileText,
   Layers,
   Wand2,
+  Upload,
+  Loader2,
+  Volume2,
+  VolumeX,
+  Link,
+  Check,
 } from "lucide-react";
 import { GLASS_CARD, GRADIENT_BTN, ScreenId } from "../app/types";
 
 interface CreateFlowsProps {
   screen: ScreenId;
   setScreen: (s: ScreenId) => void;
-  onPublishPost: (caption: string, hashtags: string, type: string) => void;
+  onPublishPost: (
+    caption: string,
+    hashtags: string,
+    type: string,
+    extra?: { id?: string; videoUrl?: string; audioUrl?: string; sound?: string; image?: string; creator?: string }
+  ) => void;
+}
+
+async function uploadMediaToS3(file: File, folder: string): Promise<string> {
+  const apiBase = process.env.NEXT_PUBLIC_API_URL;
+  const token = typeof window !== "undefined" ? localStorage.getItem("radds_access_token") : null;
+  if (apiBase && !apiBase.includes("your-backend-domain.com") && token) {
+    const initRes = await fetch(`${apiBase}/media/upload-init`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        filename: file.name,
+        contentType: file.type || "application/octet-stream",
+        folder,
+      }),
+    });
+    if (initRes.ok) {
+      const init = await initRes.json();
+      if (init.mode === "S3_PRESIGNED") {
+        const putRes = await fetch(init.uploadUrl, {
+          method: "PUT",
+          headers: { "Content-Type": file.type || "application/octet-stream" },
+          body: file,
+        });
+        if (!putRes.ok) throw new Error("S3 upload failed");
+        return init.playbackUrl;
+      }
+      const fd = new FormData();
+      fd.append("file", file);
+      const baseOrigin = apiBase.replace(/\/api\/v1$/, "");
+      const upRes = await fetch(`${baseOrigin}${init.uploadUrl}`, { method: "POST", body: fd });
+      const upData = await upRes.json();
+      return `${baseOrigin}${upData.url}`;
+    }
+  }
+  return URL.createObjectURL(file);
 }
 
 export function CreateFlows({ screen, setScreen, onPublishPost }: CreateFlowsProps) {
@@ -54,6 +100,19 @@ export function CreateFlows({ screen, setScreen, onPublishPost }: CreateFlowsPro
   const [disclosure, setDisclosure] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState("Original");
   const [storyVisibility, setStoryVisibility] = useState<"story" | "close">("story");
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoPreviewUrl, setVideoPreviewUrl] = useState("");
+  const [externalVideoInput, setExternalVideoInput] = useState("");
+  const [showUploadSheet, setShowUploadSheet] = useState(false);
+  const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [audioTitle, setAudioTitle] = useState("");
+  const [originalAudioOn, setOriginalAudioOn] = useState(true);
+  const [reelTitle, setReelTitle] = useState("");
+  const [reelCategory, setReelCategory] = useState("Entertainment");
+  const [tagInput, setTagInput] = useState("");
+  const [previewMuted, setPreviewMuted] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [uploadError, setUploadError] = useState("");
 
   const previewImg =
     "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=700&q=80";
@@ -185,197 +244,393 @@ export function CreateFlows({ screen, setScreen, onPublishPost }: CreateFlowsPro
   }
 
   // =========================================================
-  // REEL / VIDEO 3-STEP FLOW (image copy 19.png)
+  // REEL / VIDEO UPLOAD & EDIT FLOW (matches image copy 71-75)
   // =========================================================
   if (screen === "createReel") {
-    return (
-      <div className="p-4 lg:p-6 max-w-xl mx-auto space-y-4">
-        <div className="flex items-center justify-between">
-          <button
-            onClick={() => (step > 1 ? setStep((step - 1) as 1 | 2) : setScreen("create"))}
-            className="p-2 rounded-xl bg-white/10"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div className="text-sm font-extrabold">
-            {step === 1 ? "Create Video" : step === 2 ? "Edit Video" : "Publish Video"}
-          </div>
-          {step < 3 ? (
-            <button
-              onClick={() => setStep((step + 1) as 2 | 3)}
-              className="px-4 py-1.5 rounded-full bg-gradient-to-r from-purple-600 to-pink-500 text-xs font-bold"
-            >
-              Next
-            </button>
-          ) : (
-            <div className="w-12" />
-          )}
-        </div>
+    const publishReel = async () => {
+      if (!videoFile && !videoPreviewUrl) {
+        setUploadError("Please select a video file or paste a video URL.");
+        return;
+      }
+      setPublishing(true);
+      setUploadError("");
+      try {
+        const finalVideoUrl = videoFile ? await uploadMediaToS3(videoFile, "reels/videos") : videoPreviewUrl;
+        const finalAudioUrl = audioFile ? await uploadMediaToS3(audioFile, "reels/audio") : undefined;
+        const finalSound = audioTitle.trim() || (audioFile ? audioFile.name : originalAudioOn ? "Original Audio • R ADDS" : "No Audio");
 
+        const apiBase = process.env.NEXT_PUBLIC_API_URL;
+        const token = typeof window !== "undefined" ? localStorage.getItem("radds_access_token") : null;
+        let createdId: string | undefined;
+
+        if (apiBase && !apiBase.includes("your-backend-domain.com") && token) {
+          const res = await fetch(`${apiBase}/videos`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            body: JSON.stringify({
+              title: reelTitle.trim() || caption.trim().slice(0, 60) || "New R ADDS Reel",
+              caption: caption.trim() || "Shared on R ADDS",
+              category: reelCategory,
+              mediaType: "REEL",
+              playbackUrl: finalVideoUrl,
+              thumbnailUrl: previewImg,
+              hashtags,
+              soundTitle: finalSound,
+              locationName: location,
+              isSponsored: disclosure,
+            }),
+          });
+          if (res.ok) {
+            const d = await res.json();
+            createdId = d.id;
+          }
+        }
+
+        onPublishPost(caption.trim() || "Shared on R ADDS", hashtags, "Reel", {
+          id: createdId,
+          videoUrl: finalVideoUrl,
+          audioUrl: finalAudioUrl,
+          sound: finalSound,
+        });
+        setStep(1);
+        setVideoFile(null);
+        setVideoPreviewUrl("");
+        setAudioFile(null);
+        setAudioTitle("");
+        setCaption("");
+      } catch (err: any) {
+        setUploadError(err.message || "Failed to publish reel. Please try again.");
+      } finally {
+        setPublishing(false);
+      }
+    };
+
+    return (
+      <div className="p-4 lg:p-6 max-w-xl mx-auto space-y-4 pb-24">
         {step === 1 && (
           <div className="space-y-4">
-            <div className="relative h-80 rounded-3xl overflow-hidden border border-purple-400/35">
-              <img src={previewImg} alt="Camera" className="w-full h-full object-cover" />
-              <div className="absolute top-3 left-3 p-1.5 rounded-full bg-black/50">
-                <X className="w-4 h-4" onClick={() => setScreen("create")} />
-              </div>
-              <div className="absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/60 text-xs font-bold">
-                00:00 / 03:00
-              </div>
-              <div className="absolute right-3 top-3 flex flex-col gap-3">
+            <div className="relative h-[72dvh] max-h-[600px] rounded-3xl overflow-hidden border border-purple-400/35 bg-black">
+              <img src={previewImg} alt="Camera" className="w-full h-full object-cover opacity-80" />
+              <button
+                type="button"
+                onClick={() => setScreen("create")}
+                className="absolute top-3 left-3 w-9 h-9 rounded-full bg-black/55 flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              <label className="absolute top-3 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full bg-black/60 backdrop-blur-md text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                <Music className="w-3.5 h-3.5 text-pink-400" />
+                <span>{audioFile ? audioFile.name.slice(0, 18) : "Add sound"}</span>
+                <input
+                  type="file"
+                  accept="audio/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) {
+                      setAudioFile(f);
+                      setAudioTitle(f.name.replace(/\.[^.]+$/, ""));
+                    }
+                  }}
+                />
+              </label>
+
+              <div className="absolute right-3 top-14 flex flex-col gap-3">
                 {[
                   { icon: RotateCcw, lbl: "Flip" },
-                  { icon: Zap, lbl: "Flash" },
+                  { icon: Zap, lbl: "Beauty" },
                   { icon: Timer, lbl: "Timer" },
                   { icon: Grid, lbl: "Grid" },
-                  { icon: Music, lbl: "Sound" },
+                  { icon: Sparkles, lbl: "Filters" },
                 ].map(({ icon: Icon, lbl }) => (
                   <div key={lbl} className="flex flex-col items-center gap-0.5 text-[10px]">
-                    <div className="p-2 rounded-full bg-black/50 backdrop-blur-md">
+                    <div className="p-2 rounded-full bg-black/55 backdrop-blur-md">
                       <Icon className="w-4 h-4" />
                     </div>
                     <span>{lbl}</span>
                   </div>
                 ))}
               </div>
-              <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between">
+
+              <div className="absolute bottom-5 left-4 right-4 flex items-center justify-between">
                 <button
-                  onClick={() => setStep(2)}
-                  className="px-3 py-1.5 rounded-xl bg-black/55 text-xs flex items-center gap-1.5"
+                  type="button"
+                  onClick={() => setShowUploadSheet(true)}
+                  className="px-3.5 py-2 rounded-2xl bg-black/60 border border-white/20 text-xs font-bold flex flex-col items-center gap-1"
                 >
-                  <ImageIcon className="w-4 h-4" /> Gallery
+                  <Upload className="w-4 h-4" />
+                  <span>Upload</span>
                 </button>
                 <button
-                  onClick={() => setStep(2)}
-                  className="w-14 h-14 rounded-full border-4 border-white bg-pink-500 shadow-lg shadow-pink-500/50"
+                  type="button"
+                  onClick={() => setShowUploadSheet(true)}
+                  className="w-16 h-16 rounded-full border-4 border-pink-400 bg-white shadow-lg shadow-pink-500/40"
+                  aria-label="Record or Upload"
                 />
-                <div className="w-16" />
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  className="px-3.5 py-2 rounded-2xl bg-black/60 border border-white/20 text-xs font-bold flex flex-col items-center gap-1"
+                >
+                  <Sparkles className="w-4 h-4 text-purple-300" />
+                  <span>Normal</span>
+                </button>
               </div>
             </div>
 
+            {showUploadSheet && (
+              <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end justify-center p-3" onClick={() => setShowUploadSheet(false)}>
+                <div className="w-full max-w-md bg-[#160C35] border border-purple-500/40 rounded-3xl p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-black">Upload or Add External Video</h3>
+                    <button type="button" onClick={() => setShowUploadSheet(false)} className="p-1 text-purple-300">
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                  <label className="w-full py-3.5 px-4 rounded-2xl bg-white/5 border border-purple-400/40 flex items-center justify-center gap-2 text-sm font-bold cursor-pointer hover:bg-purple-500/15">
+                    <Upload className="w-4 h-4 text-pink-400" />
+                    <span>Upload Video from Device</span>
+                    <input
+                      type="file"
+                      accept="video/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        setVideoFile(f);
+                        setVideoPreviewUrl(URL.createObjectURL(f));
+                        setShowUploadSheet(false);
+                        setStep(2);
+                      }}
+                    />
+                  </label>
+                  <div className="space-y-2">
+                    <p className="text-xs text-purple-200/80">Or paste an external video URL (.mp4 / .webm)</p>
+                    <div className="flex gap-2">
+                      <input
+                        value={externalVideoInput}
+                        onChange={(e) => setExternalVideoInput(e.target.value)}
+                        placeholder="https://example.com/video.mp4"
+                        className="flex-1 h-11 px-3 rounded-xl bg-black/40 border border-purple-400/30 text-xs outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!externalVideoInput.trim()) return;
+                          setVideoFile(null);
+                          setVideoPreviewUrl(externalVideoInput.trim());
+                          setShowUploadSheet(false);
+                          setStep(2);
+                        }}
+                        className="px-4 h-11 rounded-xl bg-pink-600 text-xs font-bold"
+                      >
+                        Load
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {(step === 2 || step === 3) && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <button type="button" onClick={() => setStep(1)} className="p-2 rounded-full bg-white/10">
+                <RotateCcw className="w-4 h-4" />
+              </button>
+              <h2 className="text-base font-black">Edit &amp; Publish Reel</h2>
+              <button type="button" onClick={() => setScreen("create")} className="p-2 rounded-full bg-white/10">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {uploadError && (
+              <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/40 text-xs text-red-200">
+                {uploadError}
+              </div>
+            )}
+
+            {/* Live Video Preview */}
+            <div className="relative rounded-2xl overflow-hidden bg-black border border-purple-500/30 flex justify-center h-64">
+              {videoPreviewUrl ? (
+                <video
+                  src={videoPreviewUrl}
+                  autoPlay
+                  loop
+                  playsInline
+                  muted={previewMuted || !originalAudioOn}
+                  className="h-full max-w-[210px] object-cover rounded-xl"
+                />
+              ) : (
+                <img src={previewImg} alt="Preview" className="h-full max-w-[210px] object-cover rounded-xl" />
+              )}
+              <button
+                type="button"
+                onClick={() => setPreviewMuted((m) => !m)}
+                className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/65 border border-white/20 text-[11px] font-bold flex items-center gap-1"
+              >
+                {previewMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5 text-sky-400" />}
+                <span>{previewMuted ? "Muted" : "Unmuted"}</span>
+              </button>
+              {videoFile && (
+                <div className="absolute bottom-2 right-3 px-2 py-0.5 rounded bg-black/70 text-[10px] text-purple-100">
+                  {(videoFile.size / (1024 * 1024)).toFixed(2)} MB
+                </div>
+              )}
+            </div>
+
+            {/* Filter & Overlay */}
             <div className="space-y-2">
-              <div className="text-xs font-bold text-purple-200">Create Type</div>
-              <div className="grid grid-cols-3 gap-2.5">
-                {[
-                  { name: "Normal Video", sub: "Share a reel", icon: Film },
-                  { name: "Campaign Video", sub: "Promote & earn", icon: Megaphone },
-                  { name: "Earn Challenge", sub: "Join & win", icon: Trophy },
-                ].map(({ name, sub, icon: Icon }) => (
+              <div className="text-xs font-bold text-purple-200">Filter &amp; Overlay</div>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {["Normal", "Warm", "Cool", "Vivid", "Vintage", "B&W"].map((flt) => (
                   <button
-                    key={name}
-                    onClick={() => setReelType(name)}
-                    className={`p-3 rounded-2xl text-center space-y-1 border transition ${
-                      reelType === name
-                        ? "bg-purple-600/40 border-pink-400"
-                        : `${GLASS_CARD}`
+                    key={flt}
+                    type="button"
+                    onClick={() => setSelectedFilter(flt)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 border ${
+                      selectedFilter === flt ? "bg-pink-600 border-pink-400 text-white" : "bg-white/5 border-white/15 text-purple-200"
                     }`}
                   >
-                    <Icon className="w-5 h-5 mx-auto text-pink-300" />
-                    <div className="text-xs font-bold">{name}</div>
-                    <div className="text-[10px] text-purple-300/70">{sub}</div>
+                    {flt}
                   </button>
                 ))}
               </div>
             </div>
-          </div>
-        )}
 
-        {step === 2 && (
-          <div className="space-y-4">
-            <div className="relative h-72 rounded-3xl overflow-hidden border border-purple-400/35">
-              <img src={previewImg} alt="Edit Video" className="w-full h-full object-cover" />
-              <div className="absolute bottom-3 left-3 px-2.5 py-1 rounded bg-black/60 text-xs font-bold">
-                0:00 / 2:47
-              </div>
-            </div>
-            <div className={`${GLASS_CARD} rounded-2xl p-3 space-y-2`}>
-              <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
-                <div className="w-1/2 h-full bg-gradient-to-r from-purple-500 to-pink-500" />
-              </div>
-              <div className="flex justify-between text-[10px] text-purple-300">
-                <span>00:00</span>
-                <span>02:47</span>
-              </div>
-            </div>
-            <div className="grid grid-cols-4 gap-2">
-              {[
-                { label: "Trim", icon: Scissors },
-                { label: "Cover", icon: ImageIcon },
-                { label: "Sound", icon: Music },
-                { label: "Speed", icon: Gauge },
-              ].map(({ label, icon: Icon }) => (
+            {/* Original Audio & Background Music */}
+            <div className={`${GLASS_CARD} rounded-2xl p-3.5 space-y-3`}>
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold flex items-center gap-1.5">
+                  <Music className="w-4 h-4 text-sky-400" /> Original Video Audio
+                </span>
                 <button
-                  key={label}
-                  className={`${GLASS_CARD} py-3 rounded-2xl flex flex-col items-center gap-1 text-xs`}
+                  type="button"
+                  onClick={() => setOriginalAudioOn((v) => !v)}
+                  className={`px-3 py-1 rounded-full text-[10px] font-bold ${originalAudioOn ? "bg-emerald-500 text-black" : "bg-white/15"}`}
                 >
-                  <Icon className="w-5 h-5 text-pink-300" />
-                  <span>{label}</span>
+                  {originalAudioOn ? "ON" : "OFF"}
                 </button>
-              ))}
+              </div>
+              <label className="flex items-center justify-between gap-2 pt-2 border-t border-white/10 cursor-pointer text-xs">
+                <div>
+                  <div className="font-bold text-white">Add or Change Music</div>
+                  <div className="text-[11px] text-purple-300/75">{audioFile ? audioFile.name : "Upload MP3 / M4A / WAV"}</div>
+                </div>
+                <span className="text-pink-400 font-bold">Browse</span>
+                <input
+                  type="file"
+                  accept="audio/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) {
+                      setAudioFile(f);
+                      setAudioTitle(f.name.replace(/\.[^.]+$/, ""));
+                    }
+                  }}
+                />
+              </label>
+              {audioFile && (
+                <input
+                  value={audioTitle}
+                  onChange={(e) => setAudioTitle(e.target.value)}
+                  placeholder="Audio track title..."
+                  className="w-full h-9 px-3 rounded-xl bg-black/40 border border-white/15 text-xs outline-none"
+                />
+              )}
             </div>
-          </div>
-        )}
 
-        {step === 3 && (
-          <div className="space-y-3.5">
-            <div className={`${GLASS_CARD} rounded-2xl p-3 flex gap-3`}>
-              <img src={previewImg} alt="Thumb" className="w-20 h-24 rounded-xl object-cover shrink-0" />
+            {/* Title & Caption */}
+            <div className="space-y-2">
+              <div className="text-xs font-bold text-purple-200">Title &amp; Caption</div>
+              <input
+                value={reelTitle}
+                onChange={(e) => setReelTitle(e.target.value)}
+                placeholder="Reel title (optional)"
+                className={`w-full h-11 px-3.5 rounded-xl ${GLASS_CARD} text-xs outline-none`}
+              />
               <textarea
                 rows={3}
                 value={caption}
                 onChange={(e) => setCaption(e.target.value)}
-                placeholder="Tell your story..."
-                className="flex-1 bg-transparent text-xs outline-none resize-none"
+                placeholder="Write a caption, add #hashtags and @mentions..."
+                className={`w-full p-3.5 rounded-xl ${GLASS_CARD} text-xs outline-none resize-none`}
               />
             </div>
 
-            <input
-              type="text"
-              value={hashtags}
-              onChange={(e) => setHashtags(e.target.value)}
-              placeholder="Add hashtags (e.g. #dance, #music)"
-              className={`w-full h-11 px-4 rounded-xl ${GLASS_CARD} text-xs outline-none`}
-            />
-
-            <div className={`${GLASS_CARD} rounded-2xl divide-y divide-white/10 text-xs`}>
-              <div className="p-3.5 flex justify-between">
-                <span>Location</span>
+            {/* Hashtags */}
+            <div className="space-y-2">
+              <div className="flex gap-2">
                 <input
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  className="bg-transparent text-right text-purple-200 outline-none"
+                  value={tagInput}
+                  onChange={(e) => setTagInput(e.target.value)}
+                  placeholder="Type #hashtag..."
+                  className={`flex-1 h-10 px-3 rounded-xl ${GLASS_CARD} text-xs outline-none`}
                 />
-              </div>
-              <div className="p-3.5 flex justify-between">
-                <span>Audience</span>
-                <span className="text-purple-200">Public (Everyone)</span>
-              </div>
-              <div className="p-3.5 flex justify-between">
-                <span>Link to Campaign</span>
-                <span className="text-pink-300">{reelType}</span>
-              </div>
-              <div className="p-3.5 flex items-center justify-between">
-                <span>Paid Promotion (Disclosure)</span>
                 <button
                   type="button"
-                  onClick={() => setDisclosure((v) => !v)}
-                  className={`px-3 py-1 rounded-full text-[10px] font-bold ${
-                    disclosure ? "bg-emerald-500 text-black" : "bg-white/15"
-                  }`}
+                  onClick={() => {
+                    if (!tagInput.trim()) return;
+                    const clean = tagInput.trim().startsWith("#") ? tagInput.trim() : `#${tagInput.trim()}`;
+                    setHashtags((h) => `${h} ${clean}`.trim());
+                    setTagInput("");
+                  }}
+                  className="px-4 h-10 rounded-xl bg-pink-600 text-xs font-bold"
                 >
-                  {disclosure ? "ON" : "OFF"}
+                  + Add
                 </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {["#funny", "#comedy", "#reels", "#radds", "#trending"].map((tg) => (
+                  <button
+                    key={tg}
+                    type="button"
+                    onClick={() => setHashtags((h) => (h.includes(tg) ? h : `${h} ${tg}`.trim()))}
+                    className="px-2.5 py-1 rounded-full bg-white/10 text-[11px] text-purple-200"
+                  >
+                    {tg}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Category */}
+            <div className="space-y-1.5">
+              <div className="text-xs font-bold text-purple-200">Category</div>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {["Travel", "Food", "Fashion", "Fitness", "Entertainment", "Technology", "Business"].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setReelCategory(cat)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 border ${
+                      reelCategory === cat ? "bg-pink-600 border-pink-400 text-white" : "bg-white/5 border-white/15 text-purple-200"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
               </div>
             </div>
 
             <button
-              onClick={() => {
-                onPublishPost(caption || "New Reel created!", hashtags, "Reel");
-                setStep(1);
-              }}
-              className={`w-full h-12 rounded-full text-sm flex items-center justify-center gap-2 ${GRADIENT_BTN}`}
+              type="button"
+              disabled={publishing}
+              onClick={publishReel}
+              className={`w-full h-12 rounded-full text-sm flex items-center justify-center gap-2 disabled:opacity-60 ${GRADIENT_BTN}`}
             >
-              <Send className="w-4 h-4" /> Publish Video
+              {publishing ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" /> Uploading to AWS S3...
+                </>
+              ) : (
+                <>
+                  <Send className="w-4 h-4" /> Publish Reel
+                </>
+              )}
             </button>
           </div>
         )}
