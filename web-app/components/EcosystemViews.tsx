@@ -77,7 +77,7 @@ export function AdPromoBar({
           </p>
         </div>
         <a
-          href="https://ticketfree.app"
+          href="https://adds-pxua.vercel.app/?promo=spice-bazaar"
           target="_blank"
           rel="noreferrer"
           className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold flex items-center gap-1 shrink-0"
@@ -1117,17 +1117,67 @@ export function EcosystemViews({
                   </div>
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       const planMap = { MONTHLY_50: { amountInr: 50, days: 30 }, QUARTERLY_140: { amountInr: 140, days: 90 }, YEARLY_500: { amountInr: 500, days: 365 } };
                       const info = planMap[selectedPlan];
-                      const sub = {
-                        planCode: selectedPlan,
-                        amountInr: info.amountInr,
-                        expiresAt: new Date(Date.now() + info.days * 86400000).toISOString().slice(0, 10),
+                      const activateLocal = () => {
+                        const sub = {
+                          planCode: selectedPlan,
+                          amountInr: info.amountInr,
+                          expiresAt: new Date(Date.now() + info.days * 86400000).toISOString().slice(0, 10),
+                        };
+                        setShopSub(sub);
+                        try { localStorage.setItem("radds_shop_subscription", JSON.stringify(sub)); } catch {}
+                        setShopMsg(`Shop Listing Subscription activated (₹${info.amountInr})!`);
                       };
-                      setShopSub(sub);
-                      try { localStorage.setItem("radds_shop_subscription", JSON.stringify(sub)); } catch {}
-                      setShopMsg(`Shop Listing Subscription activated (₹${info.amountInr})!`);
+
+                      const apiBase = process.env.NEXT_PUBLIC_API_URL;
+                      const token = typeof window !== "undefined" ? localStorage.getItem("radds_access_token") : null;
+                      if (apiBase && !apiBase.includes("your-backend-domain.com") && token) {
+                        try {
+                          const orderRes = await fetch(`${apiBase}/shop/subscription/order`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                            body: JSON.stringify({ planCode: selectedPlan }),
+                          });
+                          if (orderRes.ok) {
+                            const order = await orderRes.json();
+                            const rzpKey = order.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+                            if (rzpKey && typeof window !== "undefined") {
+                              if (!(window as any).Razorpay) {
+                                await new Promise<void>((resolve) => {
+                                  const s = document.createElement("script");
+                                  s.src = "https://checkout.razorpay.com/v1/checkout.js";
+                                  s.onload = () => resolve();
+                                  s.onerror = () => resolve();
+                                  document.body.appendChild(s);
+                                });
+                              }
+                              if ((window as any).Razorpay) {
+                                const rzp = new (window as any).Razorpay({
+                                  key: rzpKey,
+                                  amount: order.amountPaise || info.amountInr * 100,
+                                  currency: "INR",
+                                  name: "R ADDS Shop Listing",
+                                  description: `${selectedPlan} Subscription`,
+                                  order_id: order.orderId,
+                                  handler: async (resp: any) => {
+                                    await fetch(`${apiBase}/shop/subscription/verify`, {
+                                      method: "POST",
+                                      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                                      body: JSON.stringify({ ...resp, planCode: selectedPlan }),
+                                    });
+                                    activateLocal();
+                                  },
+                                });
+                                rzp.open();
+                                return;
+                              }
+                            }
+                          }
+                        } catch {}
+                      }
+                      activateLocal();
                     }}
                     className={`w-full h-10 rounded-full font-bold ${GRADIENT_BTN}`}
                   >

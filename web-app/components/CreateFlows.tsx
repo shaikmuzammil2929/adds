@@ -461,6 +461,20 @@ export function CreateFlows({ screen, setScreen, onPublishPost }: CreateFlowsPro
                   loop
                   playsInline
                   muted={previewMuted || !originalAudioOn}
+                  style={{
+                    filter:
+                      selectedFilter === "Warm"
+                        ? "sepia(0.35) saturate(1.3)"
+                        : selectedFilter === "Cool"
+                        ? "hue-rotate(18deg) saturate(1.15)"
+                        : selectedFilter === "Vivid"
+                        ? "contrast(1.2) saturate(1.45)"
+                        : selectedFilter === "Vintage"
+                        ? "sepia(0.55) contrast(0.95)"
+                        : selectedFilter === "B&W"
+                        ? "grayscale(1) contrast(1.15)"
+                        : "none",
+                  }}
                   className="h-full max-w-[210px] object-cover rounded-xl"
                 />
               ) : (

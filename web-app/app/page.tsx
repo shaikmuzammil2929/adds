@@ -58,6 +58,8 @@ export default function RAddsApp() {
 
   const [exploreQuery, setExploreQuery] = useState("");
   const [exploreCat, setExploreCat] = useState("Trending");
+  const [selectedReelId, setSelectedReelId] = useState<string | null>(null);
+  const [activeStory, setActiveStory] = useState<{ name: string; img: string; caption?: string } | null>(null);
   const [showMoreCats, setShowMoreCats] = useState(false);
   const [joinedChallenges, setJoinedChallenges] = useState<Record<string, boolean>>({});
   const [notifTab, setNotifTab] = useState<"all" | "unread">("all");
@@ -422,9 +424,31 @@ export default function RAddsApp() {
       .catch(() => {});
   }, []);
 
+  // Restore persistent login session across refresh / back navigation
+  useEffect(() => {
+    try {
+      const savedProfile = localStorage.getItem("radds_user_profile");
+      const savedToken = localStorage.getItem("radds_access_token");
+      if (savedProfile || savedToken) {
+        if (savedProfile) {
+          const p = JSON.parse(savedProfile);
+          if (p.name) setAuthName(p.name);
+          if (p.email) setAuthEmail(p.email);
+        }
+        setScreen((cur) => (cur === "splash" || cur === "auth" ? "home" : cur));
+      }
+    } catch {}
+  }, []);
+
   // Auto-advance from Splash (image copy.png) to Login/Sign Up (image copy 2.png) after 2.2s
   useEffect(() => {
     if (screen !== "splash") return;
+    try {
+      if (localStorage.getItem("radds_user_profile") || localStorage.getItem("radds_access_token")) {
+        setScreen("home");
+        return;
+      }
+    } catch {}
     const t = setTimeout(() => setScreen("auth"), 2200);
     return () => clearTimeout(t);
   }, [screen]);
@@ -564,29 +588,39 @@ export default function RAddsApp() {
                   return;
                 }
                 const apiBase = process.env.NEXT_PUBLIC_API_URL;
-                if (apiBase && authMode === "signup") {
+                if (apiBase && !apiBase.includes("your-backend-domain.com")) {
                   try {
-                    await fetch(`${apiBase}/auth/register`, {
+                    const endpoint = authMode === "signup" ? `${apiBase}/auth/register` : `${apiBase}/auth/login`;
+                    const payload =
+                      authMode === "signup"
+                        ? {
+                            username: (authName || authEmail.split("@")[0] || "user").replace(/[^a-zA-Z0-9_]/g, "").slice(0, 20) || "radds_user",
+                            displayName: authName || authEmail.split("@")[0] || "R ADDS User",
+                            email: authEmail.includes("@") ? authEmail : undefined,
+                            password: authPassword,
+                            primaryAccountType,
+                            accountTypes: [primaryAccountType],
+                            industry,
+                            goals: selectedGoals,
+                            emailVerified,
+                          }
+                        : { identifier: authEmail, password: authPassword };
+                    const res = await fetch(endpoint, {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        username: (authName || authEmail.split("@")[0] || "user").replace(/[^a-zA-Z0-9_]/g, "").slice(0, 20) || "radds_user",
-                        displayName: authName || authEmail.split("@")[0] || "R ADDS User",
-                        email: authEmail.includes("@") ? authEmail : undefined,
-                        password: authPassword,
-                        primaryAccountType,
-                        accountTypes: [primaryAccountType],
-                        industry,
-                        goals: selectedGoals,
-                        emailVerified,
-                      }),
+                      body: JSON.stringify(payload),
                     });
+                    if (res.ok) {
+                      const d = await res.json();
+                      if (d.accessToken) localStorage.setItem("radds_access_token", d.accessToken);
+                      if (d.user?.displayName) setAuthName(d.user.displayName);
+                    }
                   } catch {}
                 }
                 try {
                   localStorage.setItem(
                     "radds_user_profile",
-                    JSON.stringify({ email: authEmail, name: authName, primaryAccountType, industry, goals: selectedGoals, emailVerified })
+                    JSON.stringify({ email: authEmail, name: authName || authEmail.split("@")[0] || "R ADDS User", primaryAccountType, industry, goals: selectedGoals, emailVerified })
                   );
                 } catch {}
                 setScreen("home");
@@ -1161,13 +1195,13 @@ export default function RAddsApp() {
               </button>
 
               {[
-                { name: "User1", img: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200" },
-                { name: "User2", img: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=200" },
-                { name: "User3", img: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200" },
+                { name: "User1", img: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200", caption: "Behind the scenes at the shoot! 🎬" },
+                { name: "User2", img: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=200", caption: "New dance challenge dropping soon 💃" },
+                { name: "User3", img: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200", caption: "Sunset travel vlog ✨" },
               ].map((u) => (
                 <button
                   key={u.name}
-                  onClick={() => setScreen("profile")}
+                  onClick={() => setActiveStory(u)}
                   className="flex flex-col items-center gap-1.5 shrink-0"
                 >
                   <div className="relative p-0.5 rounded-full bg-gradient-to-tr from-[#EC4899] via-[#A855F7] to-[#38BDF8]">
@@ -1604,7 +1638,7 @@ export default function RAddsApp() {
         {/* DEDICATED VERTICAL SCROLLING REELS (image copy 26, 27, 29)*/}
         {/* ========================================================= */}
         {screen === "reels" && (
-          <ReelsFeedView posts={posts} setPosts={setPosts} setScreen={setScreen} />
+          <ReelsFeedView posts={posts} setPosts={setPosts} setScreen={setScreen} initialReelId={selectedReelId} />
         )}
 
         {/* ========================================================= */}
@@ -1756,6 +1790,38 @@ export default function RAddsApp() {
           <GrowthHubViews screen={screen} setScreen={setScreen} />
         )}
       </main>
+
+      {/* STORY VIEWER MODAL */}
+      {activeStory && (
+        <div
+          className="fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-center p-4"
+          onClick={() => setActiveStory(null)}
+        >
+          <div
+            className="relative w-full max-w-md h-[82dvh] rounded-3xl overflow-hidden border border-purple-500/40 bg-black"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between">
+              <div className="flex items-center gap-2 bg-black/55 px-3 py-1.5 rounded-full">
+                <img src={activeStory.img} alt={activeStory.name} className="w-6 h-6 rounded-full object-cover" />
+                <span className="text-xs font-bold text-white">{activeStory.name}</span>
+              </div>
+              <button
+                onClick={() => setActiveStory(null)}
+                className="p-2 rounded-full bg-black/60 text-white"
+              >
+                <span className="text-xs font-bold px-1">✕</span>
+              </button>
+            </div>
+            <img src={activeStory.img} alt={activeStory.name} className="w-full h-full object-cover" />
+            {activeStory.caption && (
+              <div className="absolute bottom-6 left-4 right-4 p-3 rounded-2xl bg-black/60 backdrop-blur-md text-xs text-white">
+                {activeStory.caption}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* PERSISTENT 5-TAB GLASSY FOOTER (matches image copy 16, 17, 18, 22, 23) */}
       <footer

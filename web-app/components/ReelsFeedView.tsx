@@ -20,6 +20,7 @@ interface ReelsFeedViewProps {
   posts: PostItem[];
   setPosts: React.Dispatch<React.SetStateAction<PostItem[]>>;
   setScreen: (s: ScreenId) => void;
+  initialReelId?: string | null;
 }
 
 const SAMPLE_VIDEOS = [
@@ -283,7 +284,7 @@ function ActivePlayer({
   );
 }
 
-export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps) {
+export function ReelsFeedView({ posts, setPosts, setScreen, initialReelId }: ReelsFeedViewProps) {
   const [feedTab, setFeedTab] = useState<"foryou" | "following">("foryou");
   const [muted, setMuted] = useState(false);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
@@ -349,7 +350,15 @@ export function ReelsFeedView({ posts, setPosts, setScreen }: ReelsFeedViewProps
   }, [posts, hiddenIds]);
 
   const visiblePosts = feedTab === "following" ? posts.filter((p) => !hiddenIds.includes(p.id)).slice(0, 3) : rankedForYou;
-  const [activeId, setActiveId] = useState<string | null>(visiblePosts[0]?.id ?? null);
+  const [activeId, setActiveId] = useState<string | null>(initialReelId || visiblePosts[0]?.id || null);
+
+  useEffect(() => {
+    if (initialReelId && visiblePosts.some((r) => r.id === initialReelId)) {
+      setActiveId(initialReelId);
+      const el = scrollerRef.current?.querySelector<HTMLElement>(`[data-reel-id="${initialReelId}"]`);
+      el?.scrollIntoView({ behavior: "auto" });
+    }
+  }, [initialReelId]);
 
   useEffect(() => {
     if (!visiblePosts.some((r) => r.id === activeId)) {

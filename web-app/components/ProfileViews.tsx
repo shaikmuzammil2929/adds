@@ -48,8 +48,23 @@ export function ProfileViews({ screen, setScreen, posts }: ProfileViewsProps) {
   const [pushNotifs, setPushNotifs] = useState(true);
   const [emailNotifs, setEmailNotifs] = useState(false);
 
-  const avatar = "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=500&q=80";
+  const [avatar, setAvatar] = useState("https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=500&q=80");
   const cover = "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=900&q=80";
+
+  React.useEffect(() => {
+    try {
+      const raw = localStorage.getItem("radds_user_profile");
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p.name) setFullName(p.name);
+        if (p.username) setUsername(p.username.replace(/^@/, ""));
+        if (p.bio) setBio(p.bio);
+        if (p.location) setLocation(p.location);
+        if (p.category) setCategory(p.category);
+        if (p.avatar) setAvatar(p.avatar);
+      }
+    } catch {}
+  }, []);
 
   // =========================================================
   // EDIT PROFILE (image copy 23.png 2nd screen)
@@ -65,8 +80,23 @@ export function ProfileViews({ screen, setScreen, posts }: ProfileViewsProps) {
           <div className="w-8" />
         </div>
 
-        <div className="flex justify-center">
+        <div className="flex flex-col items-center gap-2">
           <img src={avatar} alt={fullName} className="w-24 h-24 rounded-full object-cover border-2 border-pink-400" />
+          <label className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold cursor-pointer">
+            Change Photo
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                const reader = new FileReader();
+                reader.onload = () => setAvatar(String(reader.result || avatar));
+                reader.readAsDataURL(f);
+              }}
+            />
+          </label>
         </div>
 
         <div className="space-y-3 text-xs">
@@ -98,7 +128,36 @@ export function ProfileViews({ screen, setScreen, posts }: ProfileViewsProps) {
           </div>
         </div>
 
-        <button onClick={() => setScreen("profile")} className={`w-full h-12 rounded-full text-sm ${GRADIENT_BTN}`}>
+        <button
+          onClick={async () => {
+            const apiBase = process.env.NEXT_PUBLIC_API_URL;
+            const token = typeof window !== "undefined" ? localStorage.getItem("radds_access_token") : null;
+            if (apiBase && !apiBase.includes("your-backend-domain.com") && token) {
+              try {
+                await fetch(`${apiBase}/users/me`, {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                  body: JSON.stringify({
+                    displayName: fullName,
+                    username: username.replace(/^@/, ""),
+                    bio,
+                    avatarUrl: avatar.startsWith("http") ? avatar : undefined,
+                  }),
+                });
+              } catch {}
+            }
+            try {
+              const prevRaw = localStorage.getItem("radds_user_profile");
+              const prev = prevRaw ? JSON.parse(prevRaw) : {};
+              localStorage.setItem(
+                "radds_user_profile",
+                JSON.stringify({ ...prev, name: fullName, username, bio, location, category, avatar })
+              );
+            } catch {}
+            setScreen("profile");
+          }}
+          className={`w-full h-12 rounded-full text-sm ${GRADIENT_BTN}`}
+        >
           Save Changes
         </button>
       </div>
@@ -252,7 +311,13 @@ export function ProfileViews({ screen, setScreen, posts }: ProfileViewsProps) {
         </div>
 
         <button
-          onClick={() => setScreen("auth")}
+          onClick={() => {
+            try {
+              localStorage.removeItem("radds_access_token");
+              localStorage.removeItem("radds_user_profile");
+            } catch {}
+            setScreen("auth");
+          }}
           className="w-full h-12 rounded-full bg-gradient-to-r from-[#EC4899] to-[#E11D48] font-bold text-sm flex items-center justify-center gap-2"
         >
           <LogOut className="w-4 h-4" /> Log Out
