@@ -113,6 +113,10 @@ export function CreateFlows({ screen, setScreen, onPublishPost }: CreateFlowsPro
   const [previewMuted, setPreviewMuted] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [uploadError, setUploadError] = useState("");
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState("");
+  const [storyFile, setStoryFile] = useState<File | null>(null);
+  const [storyPreviewUrl, setStoryPreviewUrl] = useState("");
 
   const previewImg =
     "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=700&q=80";
@@ -698,11 +702,23 @@ export function CreateFlows({ screen, setScreen, onPublishPost }: CreateFlowsPro
         {step === 1 && (
           <div className="space-y-4">
             <div className="relative h-80 rounded-3xl overflow-hidden border border-purple-400/35">
-              <img src={previewImg} alt="Photo" className="w-full h-full object-cover" />
+              <img src={photoPreviewUrl || previewImg} alt="Photo" className="w-full h-full object-cover" />
               <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between">
-                <button onClick={() => setStep(2)} className="px-3 py-1.5 rounded-xl bg-black/55 text-xs">
-                  Gallery
-                </button>
+                <label className="px-3 py-1.5 rounded-xl bg-black/65 text-xs font-bold cursor-pointer">
+                  Choose Photo
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      setPhotoFile(f);
+                      setPhotoPreviewUrl(URL.createObjectURL(f));
+                      setStep(2);
+                    }}
+                  />
+                </label>
                 <button
                   onClick={() => setStep(2)}
                   className="w-14 h-14 rounded-full border-4 border-white bg-pink-500"
@@ -764,7 +780,7 @@ export function CreateFlows({ screen, setScreen, onPublishPost }: CreateFlowsPro
         {step === 3 && (
           <div className="space-y-3.5">
             <div className={`${GLASS_CARD} rounded-2xl p-3 flex gap-3`}>
-              <img src={previewImg} alt="Photo" className="w-20 h-20 rounded-xl object-cover" />
+              <img src={photoPreviewUrl || previewImg} alt="Photo" className="w-20 h-20 rounded-xl object-cover" />
               <textarea
                 rows={3}
                 value={caption}
@@ -774,13 +790,40 @@ export function CreateFlows({ screen, setScreen, onPublishPost }: CreateFlowsPro
               />
             </div>
             <button
-              onClick={() => {
-                onPublishPost(caption || "New Photo posted!", hashtags, "Photo");
-                setStep(1);
+              disabled={publishing}
+              onClick={async () => {
+                setPublishing(true);
+                try {
+                  const finalUrl = photoFile ? await uploadMediaToS3(photoFile, "photos") : (photoPreviewUrl || previewImg);
+                  const apiBase = process.env.NEXT_PUBLIC_API_URL;
+                  const token = typeof window !== "undefined" ? localStorage.getItem("radds_access_token") : null;
+                  let createdId: string | undefined;
+                  if (apiBase && !apiBase.includes("your-backend-domain.com") && token) {
+                    const r = await fetch(`${apiBase}/videos`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                      body: JSON.stringify({
+                        title: caption.trim().slice(0, 60) || "R ADDS Photo",
+                        caption: caption.trim() || "New Photo posted!",
+                        mediaType: "PHOTO",
+                        playbackUrl: finalUrl,
+                        thumbnailUrl: finalUrl,
+                        hashtags,
+                      }),
+                    });
+                    if (r.ok) createdId = (await r.json()).id;
+                  }
+                  onPublishPost(caption || "New Photo posted!", hashtags, "Photo", { id: createdId, image: finalUrl });
+                  setPhotoFile(null);
+                  setPhotoPreviewUrl("");
+                  setStep(1);
+                } finally {
+                  setPublishing(false);
+                }
               }}
               className={`w-full h-12 rounded-full text-sm flex items-center justify-center gap-2 ${GRADIENT_BTN}`}
             >
-              <Send className="w-4 h-4" /> Publish Photo
+              <Send className="w-4 h-4" /> {publishing ? "Uploading..." : "Publish Photo"}
             </button>
           </div>
         )}
@@ -819,12 +862,28 @@ export function CreateFlows({ screen, setScreen, onPublishPost }: CreateFlowsPro
         {step === 1 && (
           <div className="space-y-4">
             <div className="relative h-80 rounded-3xl overflow-hidden border border-purple-400/35">
-              <img src={previewImg} alt="Story" className="w-full h-full object-cover" />
-              <div className="absolute bottom-4 left-1/2 -translate-x-1/2">
+              <img src={storyPreviewUrl || previewImg} alt="Story" className="w-full h-full object-cover" />
+              <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between">
+                <label className="px-3 py-1.5 rounded-xl bg-black/65 text-xs font-bold cursor-pointer">
+                  Upload Story
+                  <input
+                    type="file"
+                    accept="image/*,video/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      setStoryFile(f);
+                      setStoryPreviewUrl(URL.createObjectURL(f));
+                      setStep(2);
+                    }}
+                  />
+                </label>
                 <button
                   onClick={() => setStep(2)}
                   className="w-14 h-14 rounded-full border-4 border-white bg-pink-500"
                 />
+                <div className="w-14" />
               </div>
             </div>
             <div className="grid grid-cols-3 gap-2.5">
